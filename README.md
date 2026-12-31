@@ -32,15 +32,14 @@ Las pruebas locales comprueban la compilación, el servidor web y la exposición
 
 ## Publicar en GitHub Pages
 
-El workflow `.github/workflows/deploy-pages.yml` construye el sitio y publica `dist/` en la rama `gh-pages` al hacer push a `main` o al ejecutarlo manualmente.
+El workflow `.github/workflows/deploy-pages.yml` construye el sitio y lo publica en GitHub Pages al hacer push a `main` o al ejecutarlo manualmente.
 
 1. Sube este proyecto a un repositorio de GitHub. Si la rama principal no se llama `main`, cambia el filtro de rama del workflow.
 2. En **Settings → Secrets and variables → Actions → Variables**, crea `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` con los valores del proyecto.
-3. En **Settings → Actions → General → Workflow permissions**, permite que los workflows tengan permisos de escritura.
-4. Haz push a `main` o ejecuta **Publish GitHub Pages branch** desde la pestaña **Actions**. La primera ejecución crea la rama `gh-pages`.
-5. En **Settings → Pages**, selecciona **Deploy from a branch**, elige `gh-pages` y la carpeta `/(root)`.
+3. En **Settings → Pages**, selecciona **GitHub Actions** como fuente de publicación.
+4. Haz push a `main` o ejecuta **Deploy to GitHub Pages** desde la pestaña **Actions**.
 
-Cuando termine el workflow y GitHub Pages publique la rama, la URL será `https://<usuario>.github.io/<repositorio>/`. El cliente usa rutas relativas para funcionar bajo esa subruta. La Publishable key se incluye en el JavaScript público del sitio por diseño; no uses una clave **Secret** ni `service_role`. La seguridad depende de RLS, la función `game_action` y los canales privados ya configurados en Supabase.
+Cuando termine el workflow, la URL será `https://<usuario>.github.io/<repositorio>/`. El cliente usa rutas relativas para funcionar bajo esa subruta. La Publishable key se incluye en el JavaScript público del sitio por diseño; no uses una clave **Secret** ni `service_role`. La seguridad depende de RLS, la función `game_action` y los canales privados ya configurados en Supabase.
 
 Cada sala admite hasta 50 personas. Las acciones se serializan por sala en Postgres y cada jugador recibe su mano mediante un canal privado propio; el canal de la sala solo distribuye el estado público. Las salas inactivas durante más de 24 horas se limpian al crear una sala nueva. Comprueba los límites de conexiones y mensajes de Realtime del plan elegido antes de organizar una partida grande.
 
