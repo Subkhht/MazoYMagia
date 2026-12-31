@@ -13,6 +13,8 @@ const quickMatchButton = document.querySelector("#quick-match");
 const botMatchButton = document.querySelector("#bot-match");
 const rematchLastButton = document.querySelector("#rematch-last");
 const rematchButton = document.querySelector("#rematch");
+const roomTimerButton = document.querySelector("#room-timer");
+const turnTimerDisplay = document.querySelector("#turn-timer");
 const accountButton = document.querySelector("#open-account");
 const accountDialog = document.querySelector("#account-dialog");
 const exchangeDialog = document.querySelector("#exchange-dialog");
@@ -80,6 +82,8 @@ let exchangeSubmitting = false;
 let exchangeWasPending = false;
 let exchangeError = "";
 let botTurnTimer;
+let turnTimerTimeout;
+let timerResolveInFlight = false;
 let audioContext;
 let masterGain;
 let musicGain;
@@ -695,8 +699,12 @@ function applyState(nextState, isPrivateState = false) {
   const waiting = roomState.status === "waiting";
   const playing = roomState.status === "playing";
   const finished = roomState.status === "finished";
-  rematchButton.classList.toggle("hidden", !finished);
-  if (finished) {
+  const botGame = roomState.mode === "bots";
+  rematchButton.classList.toggle("hidden", !finished || botGame);
+  if (botGame) {
+    localStorage.removeItem("mazo.rematchCode");
+    rematchLastButton.disabled = true;
+  } else if (finished) {
     localStorage.setItem("mazo.rematchCode", roomState.roomCode);
     rematchLastButton.disabled = false;
   }
@@ -744,6 +752,7 @@ function applyState(nextState, isPrivateState = false) {
   if (!waiting) renderDiscard();
   renderHand();
   renderExchangeDialog();
+  renderRoomTimer();
   announceGameTransition(previousState, roomState);
   scheduleBotTurn();
   if (nextState.rematchRoomCode && nextState.rematchRoomCode !== nextState.roomCode) {
@@ -766,6 +775,54 @@ function scheduleBotTurn() {
   botTurnTimer = setTimeout(() => {
     void runAction("bot_turn", { roomCode: activeRoomCode });
   }, 850);
+}
+
+function renderRoomTimer() {
+  clearTimeout(turnTimerTimeout);
+  const canVote = roomState?.status === "playing" && roomState.mode !== "bots";
+  roomTimerButton.classList.toggle("hidden", !canVote);
+  if (!canVote) {
+    turnTimerDisplay.classList.add("hidden");
+    return;
+  }
+
+  const players = roomState.players.filter((player) => !player.isBot);
+  const votes = Array.isArray(roomState.timerVotes) ? roomState.timerVotes : [];
+  const voteCount = votes.filter((id) => players.some((player) => player.id === id)).length;
+  const hasVoted = votes.includes(playerId);
+  const timerStartedAt = roomState.timerStartedAt;
+  const timerIsActive = Boolean(timerStartedAt)
+    && roomState.timerPlayerId === roomState.currentPlayerId;
+
+  roomTimerButton.textContent = `${timerIsActive ? "Timer activo" : "Timer"}${hasVoted ? " ✓" : ""} (${voteCount}/${players.length})`;
+  roomTimerButton.setAttribute("aria-pressed", String(hasVoted));
+  turnTimerDisplay.classList.toggle("hidden", !timerIsActive);
+  if (!timerIsActive) return;
+
+  const roomCode = roomState.roomCode;
+  const tick = () => {
+    if (
+      activeRoomCode !== roomCode
+      || roomState?.timerStartedAt !== timerStartedAt
+      || roomState?.timerPlayerId !== roomState?.currentPlayerId
+    ) return;
+
+    const expiresAt = Date.parse(timerStartedAt) + 60_000;
+    const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+    const minutes = Math.floor(remaining / 60).toString().padStart(2, "0");
+    const seconds = (remaining % 60).toString().padStart(2, "0");
+    const currentPlayer = roomState.players.find((player) => player.id === roomState.currentPlayerId);
+    turnTimerDisplay.textContent = `${currentPlayer?.name || "Turno"} · ${minutes}:${seconds}`;
+
+    if (remaining === 0 && !timerResolveInFlight) {
+      timerResolveInFlight = true;
+      void runAction("resolve_turn_timer", { roomCode }).finally(() => {
+        timerResolveInFlight = false;
+      });
+    }
+    turnTimerTimeout = setTimeout(tick, remaining === 0 ? 1200 : 1000);
+  };
+  tick();
 }
 
 function announceGameTransition(previousState, nextState) {
@@ -965,12 +1022,14 @@ async function resetRoomScreen() {
   exchangeError = "";
   exchangeWasPending = false;
   clearTimeout(botTurnTimer);
+  clearTimeout(turnTimerTimeout);
   if (exchangeDialog.open) exchangeDialog.close();
   gameScreen.classList.remove("game-winner", "game-loser");
   localStorage.removeItem("mazo.roomCode");
   gameScreen.classList.add("hidden");
   lobbyScreen.classList.remove("hidden");
   lobbyError.textContent = "";
+  renderRoomTimer();
 }
 
 function requireName() {
@@ -1366,6 +1425,9 @@ document.querySelector("#start-game").addEventListener("click", () => void runAc
 document.querySelector("#draw-card").addEventListener("click", () => void runAction("draw_card", { roomCode: activeRoomCode }));
 document.querySelector("#end-turn").addEventListener("click", () => void runAction("end_turn", { roomCode: activeRoomCode }));
 document.querySelector("#leave-room").addEventListener("click", () => void runAction("leave_room", { roomCode: activeRoomCode }));
+roomTimerButton.addEventListener("click", () => {
+  if (activeRoomCode) void runAction("toggle_timer", { roomCode: activeRoomCode });
+});
 document.querySelector("#copy-code").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(roomState.roomCode);

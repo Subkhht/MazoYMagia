@@ -219,7 +219,10 @@ footer { padding: 24px 0 28px; border-top: 1px solid #ffffff12; color: #777a8d; 
 .game-screen { padding: 38px 0 28px; }
 .game-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
 .game-heading h2 { margin: 7px 0 0; font: 700 24px "Manrope", sans-serif; letter-spacing: -.7px; }
-.game-header-actions { display: flex; gap: 8px; }
+.game-header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.room-timer-button { min-height: 36px; font-size: 11px; }
+.room-timer-button[aria-pressed="true"] { border-color: #49d3c188; color: #b9fff5; background: #153b3d; }
+.turn-timer { align-self: center; color: var(--gold); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .copy-button { min-height: 36px; font-size: 11px; }
 .leave-button { min-height: 36px; font-size: 11px; }
 .game-layout { display: grid; grid-template-columns: 245px 1fr; gap: 16px; }

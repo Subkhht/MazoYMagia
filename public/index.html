@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101322">
     <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
-    <meta name="application-version" content="0.3.0">
+    <meta name="application-version" content="0.3.1">
     <title>Mazo y Magia — una partida entre amigos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./style.css">
@@ -18,7 +18,7 @@
             <span class="brand-mark" aria-hidden="true">✦</span>
             <span>mazo <i>y</i> magia</span>
           </a>
-          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.3.0" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.3.0</button>
+          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.3.1" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.3.1</button>
         </div>
         <div class="topbar-actions">
           <button class="secondary-button topbar-button" id="open-account" type="button" aria-label="Crear cuenta o iniciar sesión">Cuenta</button>
@@ -90,13 +90,20 @@
       <dialog class="info-dialog changelog-dialog" id="changelog-dialog" aria-labelledby="changelog-title">
         <div class="dialog-heading">
           <div class="changelog-heading">
-            <span class="eyebrow">NOVEDADES · VERSIÓN 0.3.0</span>
+            <span class="eyebrow">NOVEDADES · VERSIÓN 0.3.1</span>
             <h2 id="changelog-title">Historial de cambios</h2>
           </div>
           <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
         </div>
         <article class="changelog-entry changelog-current">
-          <div class="changelog-entry-title"><span class="version-badge">v0.3.0</span><h3>Partidas rápidas y progresión</h3></div>
+          <div class="changelog-entry-title"><span class="version-badge">v0.3.1</span><h3>Temporizador por consenso</h3></div>
+          <ul>
+            <li>En partidas con personas, la mayoría puede activar el temporizador de turno de un minuto; si se agota, se resuelve la acción pendiente y el turno pasa automáticamente.</li>
+            <li>Las partidas contra bots ya no ofrecen revancha.</li>
+          </ul>
+        </article>
+        <details class="changelog-entry changelog-archive">
+          <summary><span class="version-badge">v0.3.0</span><span class="changelog-summary-title">Partidas rápidas y progresión</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
           <ul>
             <li>Emparejamiento rápido, partidas 1 contra 1 contra bots y revancha inmediata.</li>
             <li>Victorias, derrotas, rachas, experiencia, nivel, ELO y rangos persistentes en el perfil.</li>
@@ -300,6 +307,8 @@
             <h2 id="game-title">Esperando a tu equipo</h2>
           </div>
           <div class="game-header-actions">
+            <button class="secondary-button room-timer-button hidden" id="room-timer" type="button" aria-pressed="false" title="La mitad o más de jugadores debe votar para activar un minuto por turno">Timer (0/0)</button>
+            <span class="turn-timer hidden" id="turn-timer" role="timer" aria-live="off"></span>
             <button class="secondary-button leave-button" id="leave-room">Salir</button>
             <button class="copy-button" id="copy-code">Copiar código</button>
             <button class="primary-button rematch-button hidden" id="rematch" type="button">Revancha <span>↻</span></button>

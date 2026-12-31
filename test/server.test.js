@@ -12,7 +12,7 @@ const buildPath = path.join(root, "scripts", "build.js");
 
 test("builds static GitHub Pages assets with its public Supabase config", { timeout: 10000 }, async () => {
   const packageData = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
-  assert.equal(packageData.version, "0.3.0");
+  assert.equal(packageData.version, "0.3.1");
   const build = spawnSync(process.execPath, [buildPath], {
     cwd: root,
     env: {
@@ -97,8 +97,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.3\.0/);
-    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.3\.0"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /v0\.3\.1/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.3\.1"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
     assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
     assert.match(page, /id="open-account"[^>]*aria-label="Crear cuenta o iniciar sesión"/);
     assert.match(page, /<details class="audio-menu" id="audio-settings">/);
@@ -114,8 +114,10 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /id="profile-avatar-file" type="file" accept="image\/png,image\/jpeg,image\/webp"/);
     assert.match(page, /<b>Escudo<\/b><small>Úsalo como respuesta a Lluvia/);
     assert.match(page, /<b>Intercambio<\/b><small>Elige a otra persona y cambia una carta/);
-    assert.match(page, /NOVEDADES · VERSIÓN 0\.3\.0/);
-    assert.match(page, /<span class="version-badge">v0\.3\.0<\/span>/);
+    assert.match(page, /NOVEDADES · VERSIÓN 0\.3\.1/);
+    assert.match(page, /<span class="version-badge">v0\.3\.1<\/span>/);
+    assert.match(page, /id="room-timer"/);
+    assert.match(page, /id="turn-timer"/);
     assert.match(page, /class="changelog-entry changelog-current"/);
     assert.match(page, /<details class="changelog-entry changelog-archive"/);
     assert.match(page, /id="exchange-dialog"[^>]*aria-labelledby="exchange-title"/);
@@ -144,6 +146,9 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(appSource, /create_bot_match/);
     assert.match(appSource, /bot_turn/);
     assert.match(appSource, /rematch/);
+    assert.match(appSource, /if \(botGame\)/);
+    assert.match(appSource, /resolve_turn_timer/);
+    assert.match(appSource, /toggle_timer/);
     assert.match(appSource, /async function requestRematch/);
     assert.match(appSource, /type === "win" \|\| type === "loss" \? 3000 : 2000/);
     assert.match(appSource, /nextState\.rematchRoomCode/);
@@ -188,6 +193,10 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
     path.join(root, "supabase", "migrations", "20261231050000_progression_quick_match.sql"),
     "utf8"
   );
+  const timerMigration = await fs.readFile(
+    path.join(root, "supabase", "migrations", "20261231060000_real_player_timer.sql"),
+    "utf8"
+  );
 
   assert.match(page, /id="exchange-player-options"/);
   assert.match(page, /id="exchange-target-cards"/);
@@ -217,5 +226,10 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(progressionMigration, /'mode', case when v_source_mode = 'bots' then 'bots' else 'rematch' end/);
   assert.match(progressionMigration, /'rematchRoomCode', v_room_code/);
   assert.match(progressionMigration, /if v_action_type = 'start_game' then[\s\S]*delete from public\.game_rooms where code = v_state ->> 'sourceRoomCode'/);
+  assert.match(timerMigration, /if v_action_type in \('toggle_timer', 'resolve_turn_timer'\) then/);
+  assert.match(timerMigration, /interval '60 seconds'/);
+  assert.match(timerMigration, /greatest\(1, \(v_player_count \+ 1\) \/ 2\)/);
+  assert.match(timerMigration, /No hay revancha disponible en partidas contra bots/);
+  assert.match(timerMigration, /if v_action_type in \('play_card', 'begin_hand_exchange', 'complete_hand_exchange', 'draw_card', 'end_turn'\)[\s\S]*return public\.game_action\(jsonb_build_object\([\s\S]*'resolve_turn_timer'/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });
