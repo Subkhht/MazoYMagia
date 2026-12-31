@@ -78,10 +78,12 @@ function setAccountFeedback(message = "", error = "") {
   accountError.textContent = error;
 }
 
-function setAccountMode(mode) {
+function setAccountMode(mode, animate = false) {
   accountMode = mode;
   const signingUp = mode === "signup";
+  accountUsernameField.classList.remove("account-field-enter");
   accountUsernameField.classList.toggle("hidden", !signingUp);
+  if (signingUp && animate) accountUsernameField.classList.add("account-field-enter");
   accountUsernameInput.required = signingUp;
   accountUsernameInput.disabled = !signingUp;
   accountPasswordInput.autocomplete = signingUp ? "new-password" : "current-password";
@@ -91,6 +93,11 @@ function setAccountMode(mode) {
   document.querySelector("#account-signin-tab").setAttribute("aria-pressed", String(!signingUp));
   document.querySelector("#account-signup-tab").setAttribute("aria-pressed", String(signingUp));
   setAccountFeedback();
+  if (animate) {
+    accountForm.classList.remove("account-form-switch");
+    void accountForm.offsetWidth;
+    accountForm.classList.add("account-form-switch");
+  }
 }
 
 function renderProfileAvatarPreview(file) {
@@ -940,8 +947,14 @@ accountButton.addEventListener("click", () => {
   renderAccountDialog();
   accountDialog.showModal();
 });
-document.querySelector("#account-signin-tab").addEventListener("click", () => setAccountMode("signin"));
-document.querySelector("#account-signup-tab").addEventListener("click", () => setAccountMode("signup"));
+document.querySelector("#account-signin-tab").addEventListener("click", () => setAccountMode("signin", true));
+document.querySelector("#account-signup-tab").addEventListener("click", () => setAccountMode("signup", true));
+accountForm.addEventListener("animationend", (event) => {
+  if (event.animationName === "account-form-switch") accountForm.classList.remove("account-form-switch");
+});
+accountUsernameField.addEventListener("animationend", (event) => {
+  if (event.animationName === "account-field-enter") accountUsernameField.classList.remove("account-field-enter");
+});
 accountForm.addEventListener("submit", (event) => void submitAccountForm(event));
 profileForm.addEventListener("submit", (event) => void saveProfile(event));
 accountDialog.addEventListener("close", () => {

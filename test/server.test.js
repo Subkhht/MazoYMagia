@@ -132,6 +132,7 @@ test("serves the app and exposes only its public Supabase configuration", { time
 test("shows the one-way exchange flow and keeps the selected hand private", async () => {
   const page = await fs.readFile(path.join(root, "public", "index.html"), "utf8");
   const app = await fs.readFile(path.join(root, "public", "app.js"), "utf8");
+  const styles = await fs.readFile(path.join(root, "public", "style.css"), "utf8");
   const migration = await fs.readFile(
     path.join(root, "supabase", "migrations", "20261231030000_targeted_card_exchange.sql"),
     "utf8"
@@ -149,6 +150,10 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(app, /complete_hand_exchange/);
   assert.match(app, /result\.ok \? "" : result\.error/);
   assert.match(app, /exchangeWasPending \|\| exchangeSubmitting/);
+  assert.match(app, /setAccountMode\("signup", true\)/);
+  assert.match(styles, /@keyframes account-form-switch/);
+  assert.match(styles, /@starting-style/);
+  assert.match(styles, /prefers-reduced-motion: reduce/);
   assert.match(migration, /p_state - 'deck' - 'discard' - 'pendingExchange'/);
   assert.match(migration, /v_pending_exchange ->> 'actorId' = p_user_id::text/);
   assert.match(migration, /'exchangeTargetHand', v_exchange_target_hand/);
