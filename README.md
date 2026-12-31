@@ -2,14 +2,14 @@
 
 Juego de cartas multijugador para navegador, con partidas de 2 a 50 personas. Supabase guarda el estado de cada sala en Postgres, valida las acciones con una función transaccional y distribuye cambios mediante canales privados de Realtime.
 
-Versión actual: **0.2.0**. El historial de cambios está en la barra superior.
+Versión actual: **0.3.0**. El historial de cambios está en la barra superior.
 
 ## Preparar Supabase
 
 1. Crea un proyecto en Supabase.
 2. En **Authentication → Sign In / Providers**, habilita **Allow new users to sign up**, **Email** y **Anonymous**.
 3. En **Realtime → Settings**, desactiva el acceso público a los canales.
-4. Ejecuta en orden las cinco migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql) y [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql) en el SQL Editor del proyecto.
+4. Ejecuta en orden las seis migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql), [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql) y [`20261231050000_progression_quick_match.sql`](./supabase/migrations/20261231050000_progression_quick_match.sql) en el SQL Editor del proyecto.
 5. Copia la URL del proyecto y su clave **Publishable** desde el panel **Connect**.
 
 Las cuentas se registran con correo y contraseña; el nombre de usuario es el nombre público del perfil y debe ser único, sin distinguir mayúsculas de minúsculas. Supabase Auth gestiona las contraseñas: la aplicación no las guarda en la tabla de perfiles y no se almacenan en texto claro. Los nombres de usuario admiten de 3 a 18 letras, números o guiones bajos. El acceso anónimo sigue disponible sin cambios.

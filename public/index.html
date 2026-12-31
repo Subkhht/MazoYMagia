@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101322">
     <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
-    <meta name="application-version" content="0.2.0">
+    <meta name="application-version" content="0.3.0">
     <title>Mazo y Magia — una partida entre amigos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./style.css">
@@ -18,7 +18,7 @@
             <span class="brand-mark" aria-hidden="true">✦</span>
             <span>mazo <i>y</i> magia</span>
           </a>
-          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.2.0" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.2.0</button>
+          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.3.0" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.3.0</button>
         </div>
         <div class="topbar-actions">
           <button class="secondary-button topbar-button" id="open-account" type="button" aria-label="Crear cuenta o iniciar sesión">Cuenta</button>
@@ -90,17 +90,20 @@
       <dialog class="info-dialog changelog-dialog" id="changelog-dialog" aria-labelledby="changelog-title">
         <div class="dialog-heading">
           <div class="changelog-heading">
-            <span class="eyebrow">NOVEDADES · VERSIÓN 0.2.0</span>
+            <span class="eyebrow">NOVEDADES · VERSIÓN 0.3.0</span>
             <h2 id="changelog-title">Historial de cambios</h2>
           </div>
           <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
         </div>
         <article class="changelog-entry changelog-current">
-          <div class="changelog-entry-title"><span class="version-badge">v0.2.0</span><h3>Cartas ilustradas y ambiente sonoro</h3></div>
+          <div class="changelog-entry-title"><span class="version-badge">v0.3.0</span><h3>Partidas rápidas y progresión</h3></div>
           <ul>
-            <li>Las cartas de la mano, la mesa y el Intercambio muestran ahora las ilustraciones de sus sprites.</li>
-            <li>Música ambiental relajante y efectos para las acciones y momentos de la partida.</li>
-            <li>Controles para activar la música, los efectos y ajustar el volumen; el audio se inicia tras la primera interacción.</li>
+            <li>Emparejamiento rápido, partidas 1 contra 1 contra bots y revancha inmediata.</li>
+            <li>Victorias, derrotas, rachas, experiencia, nivel, ELO y rangos persistentes en el perfil.</li>
+            <li>Misiones diarias, progreso de temporada y recompensas cosméticas desbloqueables.</li>
+            <li>Historial de partidas, amigos, modos rápido y contra bots, y mejoras al resumen final.</li>
+            <li>Personalización de reverso de carta y tema visual según el nivel.</li>
+            <li>Las cartas ilustradas y el ambiente sonoro continúan disponibles en esta versión.</li>
           </ul>
         </article>
         <details class="changelog-entry changelog-archive">
@@ -182,8 +185,44 @@
                 <small class="field-hint">PNG, JPEG o WebP; máximo 2 MB. La imagen será visible a otros jugadores.</small>
               </div>
             </div>
+            <div class="cosmetic-options">
+              <label for="profile-card-back">Reverso de carta</label>
+              <select id="profile-card-back">
+                <option value="reverso">Reverso mágico</option>
+                <option value="brasa">Reverso de brasa</option>
+                <option value="marea">Reverso de marea</option>
+              </select>
+              <label for="profile-theme">Tema visual</label>
+              <select id="profile-theme">
+                <option value="magia">Magia oscura</option>
+                <option value="bosque">Bosque encantado</option>
+                <option value="cosmos">Cielo nocturno</option>
+              </select>
+            </div>
+            <div class="friend-panel">
+              <div class="progress-heading"><span class="eyebrow">AMIGOS</span></div>
+              <div class="friend-add-row">
+                <input id="friend-username" maxlength="18" placeholder="Nombre de jugador">
+                <button class="secondary-button" id="friend-request" type="button">Añadir</button>
+              </div>
+              <div class="friend-list" id="friend-list"></div>
+            </div>
             <button class="primary-button" id="save-profile" type="submit">Guardar perfil</button>
           </form>
+          <div class="progress-panel" id="progress-panel">
+            <div class="progress-heading">
+              <span class="eyebrow">PROGRESIÓN</span>
+              <strong id="profile-tier">Aprendiz</strong>
+            </div>
+            <div class="progress-grid">
+              <div><span id="profile-level">Nivel 1</span><small>XP</small></div>
+              <div><strong id="profile-rating">1000</strong><small>ELO</small></div>
+              <div><strong id="profile-wins">0</strong><small>Victorias</small></div>
+              <div><strong id="profile-streak">0</strong><small>Racha</small></div>
+            </div>
+            <div class="xp-track"><span id="profile-xp-bar"></span></div>
+            <div class="daily-missions" id="daily-missions"></div>
+          </div>
           <button class="text-button account-signout" id="account-signout" type="button">Cerrar sesión y continuar como invitado</button>
         </section>
         <p class="account-message" id="account-message" role="status" aria-live="polite"></p>
@@ -235,6 +274,13 @@
           <div class="lobby-tabs"><span class="tab-active">Jugar ahora</span></div>
           <label for="player-name">Tu nombre</label>
           <input id="player-name" maxlength="18" autocomplete="nickname" placeholder="¿Cómo te llamas?">
+          <button class="primary-button quick-match-button" id="quick-match" type="button">
+            <span>Partida rápida</span><b>⚡</b>
+          </button>
+          <div class="solo-match-row">
+            <button class="secondary-button" id="bot-match" type="button">Jugar contra bots</button>
+            <button class="secondary-button" id="rematch-last" type="button" disabled>Última revancha</button>
+          </div>
           <button class="primary-button" id="create-room">Crear una sala <span>↗</span></button>
           <div class="divider"><span>o entra en una partida</span></div>
           <label for="room-code">Código de sala</label>
@@ -256,6 +302,7 @@
           <div class="game-header-actions">
             <button class="secondary-button leave-button" id="leave-room">Salir</button>
             <button class="copy-button" id="copy-code">Copiar código</button>
+            <button class="primary-button rematch-button hidden" id="rematch" type="button">Revancha <span>↻</span></button>
           </div>
         </div>
 

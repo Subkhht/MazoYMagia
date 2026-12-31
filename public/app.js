@@ -9,6 +9,10 @@ const connectionLabel = document.querySelector("#connection-label");
 const connectionDot = document.querySelector(".connection-dot");
 const createRoomButton = document.querySelector("#create-room");
 const joinRoomButton = document.querySelector("#join-room");
+const quickMatchButton = document.querySelector("#quick-match");
+const botMatchButton = document.querySelector("#bot-match");
+const rematchLastButton = document.querySelector("#rematch-last");
+const rematchButton = document.querySelector("#rematch");
 const accountButton = document.querySelector("#open-account");
 const accountDialog = document.querySelector("#account-dialog");
 const exchangeDialog = document.querySelector("#exchange-dialog");
@@ -24,6 +28,10 @@ const profileForm = document.querySelector("#profile-form");
 const profileUsernameInput = document.querySelector("#profile-username");
 const profileAvatarInput = document.querySelector("#profile-avatar-file");
 const profileSaveButton = document.querySelector("#save-profile");
+const profileCardBackInput = document.querySelector("#profile-card-back");
+const profileThemeInput = document.querySelector("#profile-theme");
+const friendUsernameInput = document.querySelector("#friend-username");
+const friendRequestButton = document.querySelector("#friend-request");
 const musicToggle = document.querySelector("#music-enabled");
 const soundEffectsToggle = document.querySelector("#sound-effects-enabled");
 const audioVolume = document.querySelector("#audio-volume");
@@ -71,6 +79,7 @@ let exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
 let exchangeSubmitting = false;
 let exchangeWasPending = false;
 let exchangeError = "";
+let botTurnTimer;
 let audioContext;
 let masterGain;
 let musicGain;
@@ -296,11 +305,113 @@ function renderAccountDialog() {
   );
   if (hasAccount) {
     profileUsernameInput.value = currentProfile.username;
+    profileCardBackInput.value = currentProfile.equipped_card_back || "reverso";
+    profileThemeInput.value = currentProfile.equipped_theme || "magia";
+    document.body.dataset.theme = currentProfile.equipped_theme || "magia";
     renderProfileAvatarPreview();
+    const xp = Number(currentProfile.xp) || 0;
+    const level = Number(currentProfile.level) || 1;
+    const progress = xp % 100;
+    document.querySelector("#profile-tier").textContent = currentProfile.ranked_tier || "Aprendiz";
+    document.querySelector("#profile-level").textContent = `Nivel ${level}`;
+    document.querySelector("#profile-rating").textContent = String(Number(currentProfile.rating) || 1000);
+    document.querySelector("#profile-wins").textContent = String(Number(currentProfile.wins) || 0);
+    document.querySelector("#profile-streak").textContent = String(Number(currentProfile.streak) || 0);
+    document.querySelector("#profile-xp-bar").style.width = `${progress}%`;
+    const missions = currentProfile.daily_progress || {};
+    document.querySelector("#daily-missions").innerHTML = [
+      ["Gana una partida", missions.win || 0, 1],
+      ["Juega 3 partidas", missions.plays || 0, 3],
+      ["Usa 3 Escudos", missions.shields || 0, 3],
+    ].map(([label, value, goal]) =>
+      `<div class="mission-row"><span>${escapeHtml(label)}</span><span>${Math.min(value, goal)} / ${goal}</span></div>`
+    ).join("");
+    void renderFriends();
   } else {
     nameInput.value = "";
     nameInput.readOnly = false;
   }
+}
+
+async function renderFriends() {
+  if (!supabase || !currentUser) return;
+  const { data, error } = await supabase
+    .from("friendships")
+    .select("requester_id, recipient_id, status")
+    .or(`requester_id.eq.${currentUser.id},recipient_id.eq.${currentUser.id}`);
+  if (error) return;
+  const friendList = document.querySelector("#friend-list");
+  if (!data?.length) {
+    friendList.innerHTML = '<div class="friend-row"><span>Sin amigos todavía</span></div>';
+    return;
+  }
+  const ids = [...new Set(data.flatMap((friend) =>
+    [friend.requester_id, friend.recipient_id].filter((id) => id !== currentUser.id)
+  ))];
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, username")
+    .in("id", ids);
+  const names = new Map((profiles || []).map((profile) => [profile.id, profile.username]));
+  friendList.innerHTML = data.map((friend) => {
+    const friendId = friend.requester_id === currentUser.id ? friend.recipient_id : friend.requester_id;
+    const incoming = friend.recipient_id === currentUser.id && friend.status === "pending";
+    return `<div class="friend-row">
+      <span>${escapeHtml(names.get(friendId) || "Jugador")}</span>
+      ${incoming
+        ? `<button type="button" data-accept-friend="${escapeHtml(friend.requester_id)}">Aceptar</button>`
+        : `<small>${friend.status === "accepted" ? "Amigo" : "Pendiente"}</small>`}
+    </div>`;
+  }).join("");
+}
+
+async function sendFriendRequest() {
+  const username = friendUsernameInput.value.trim();
+  if (!/^[A-Za-z0-9_-]{3,18}$/.test(username)) {
+    setAccountFeedback("", "Escribe un nombre de jugador válido.");
+    return;
+  }
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id")
+    .ilike("username", username)
+    .maybeSingle();
+  if (profileError) {
+    setAccountFeedback("", profileError.message);
+    return;
+  }
+  if (!profile) {
+    setAccountFeedback("", "No existe un jugador con ese nombre.");
+    return;
+  }
+  if (profile.id === currentUser.id) {
+    setAccountFeedback("", "No puedes añadirte a ti mismo.");
+    return;
+  }
+  const { error } = await supabase
+    .from("friendships")
+    .insert({ requester_id: currentUser.id, recipient_id: profile.id, status: "pending" });
+  if (error) {
+    setAccountFeedback("", error.message);
+    return;
+  }
+  friendUsernameInput.value = "";
+  setAccountFeedback("Solicitud enviada.");
+  await renderFriends();
+}
+
+async function acceptFriend(requesterId) {
+  const { error } = await supabase
+    .from("friendships")
+    .update({ status: "accepted" })
+    .eq("requester_id", requesterId)
+    .eq("recipient_id", currentUser.id);
+  if (error) {
+    setAccountFeedback("", error.message);
+    return;
+  }
+  setAccountFeedback("Solicitud aceptada.");
+  await renderFriends();
 }
 
 async function loadAccountProfile(user) {
@@ -310,7 +421,7 @@ async function loadAccountProfile(user) {
   }
   const { data, error } = await supabase
     .from("profiles")
-    .select("username, avatar_path")
+    .select("username, avatar_path, wins, losses, matches, streak, best_streak, xp, level, rating, ranked_tier, daily_date, daily_progress, equipped_card_back, equipped_theme")
     .eq("id", user.id)
     .single();
   if (error) throw error;
@@ -584,6 +695,11 @@ function applyState(nextState, isPrivateState = false) {
   const waiting = roomState.status === "waiting";
   const playing = roomState.status === "playing";
   const finished = roomState.status === "finished";
+  rematchButton.classList.toggle("hidden", !finished);
+  if (finished) {
+    localStorage.setItem("mazo.rematchCode", roomState.roomCode);
+    rematchLastButton.disabled = false;
+  }
   const winnerName = roomState.players.find((player) => player.id === roomState.winnerId)?.name || "Alguien";
   gameScreen.classList.toggle("game-winner", finished && roomState.winnerId === playerId);
   gameScreen.classList.toggle("game-loser", finished && roomState.winnerId !== playerId);
@@ -629,6 +745,17 @@ function applyState(nextState, isPrivateState = false) {
   renderHand();
   renderExchangeDialog();
   announceGameTransition(previousState, roomState);
+  scheduleBotTurn();
+}
+
+function scheduleBotTurn() {
+  clearTimeout(botTurnTimer);
+  if (roomState?.status !== "playing" || roomState?.mode !== "bots") return;
+  const current = roomState.players.find((player) => player.id === roomState.currentPlayerId);
+  if (!current?.isBot) return;
+  botTurnTimer = setTimeout(() => {
+    void runAction("bot_turn", { roomCode: activeRoomCode });
+  }, 850);
 }
 
 function announceGameTransition(previousState, nextState) {
@@ -955,6 +1082,8 @@ async function saveProfile(event) {
   }
 
   const username = profileUsernameInput.value.trim();
+  const equippedCardBack = profileCardBackInput.value;
+  const equippedTheme = profileThemeInput.value;
   if (!/^[A-Za-z0-9_-]{3,18}$/.test(username)) {
     setAccountFeedback("", "El nombre debe tener entre 3 y 18 letras, números o guiones bajos.");
     return;
@@ -989,14 +1118,19 @@ async function saveProfile(event) {
 
     const { data, error } = await supabase
       .from("profiles")
-      .update({ username, avatar_path: avatarPath })
+      .update({
+        username,
+        avatar_path: avatarPath,
+        equipped_card_back: equippedCardBack,
+        equipped_theme: equippedTheme,
+      })
       .eq("id", currentUser.id)
-      .select("username, avatar_path")
+      .select("username, avatar_path, wins, losses, matches, streak, best_streak, xp, level, rating, ranked_tier, daily_date, daily_progress, equipped_card_back, equipped_theme")
       .single();
     if (error) throw error;
     if (!data) throw new Error("No se pudo recuperar el perfil actualizado.");
 
-    currentProfile = data;
+    currentProfile = { ...currentProfile, ...data };
     profileSaved = true;
     nameInput.value = data.username;
     nameInput.readOnly = true;
@@ -1072,6 +1206,8 @@ async function signOutToGuest() {
 async function initialize() {
   createRoomButton.disabled = true;
   joinRoomButton.disabled = true;
+  quickMatchButton.disabled = true;
+  botMatchButton.disabled = true;
   accountButton.disabled = true;
   const config = window.MAZO_CONFIG || {};
   if (!config.supabaseUrl || !config.publishableKey) {
@@ -1097,7 +1233,10 @@ async function initialize() {
     connectionDot.classList.add("online");
     createRoomButton.disabled = false;
     joinRoomButton.disabled = false;
+    quickMatchButton.disabled = false;
+    botMatchButton.disabled = false;
     accountButton.disabled = false;
+    rematchLastButton.disabled = !localStorage.getItem("mazo.rematchCode");
 
     const savedRoomCode = localStorage.getItem("mazo.roomCode");
     if (savedRoomCode) {
@@ -1117,6 +1256,22 @@ async function initialize() {
 setAccountMode("signin");
 document.querySelector("#create-room").addEventListener("click", createRoom);
 document.querySelector("#join-room").addEventListener("click", joinRoom);
+quickMatchButton.addEventListener("click", () => {
+  const name = requireName();
+  if (name) void runAction("quick_match", { name });
+});
+botMatchButton.addEventListener("click", () => {
+  const name = requireName();
+  if (name) void runAction("create_bot_match", { name, botCount: 3 });
+});
+rematchButton.addEventListener("click", () => {
+  if (roomState?.roomCode) void runAction("rematch", { roomCode: roomState.roomCode, name: currentProfile?.username || nameInput.value.trim() });
+});
+rematchLastButton.addEventListener("click", () => {
+  const code = localStorage.getItem("mazo.rematchCode");
+  if (!code) return;
+  void runAction("rematch", { roomCode: code, name: currentProfile?.username || nameInput.value.trim() });
+});
 accountButton.addEventListener("click", () => {
   if (!gameScreen.classList.contains("hidden")) {
     showToast("Sal de la sala para gestionar tu cuenta.");
@@ -1144,6 +1299,11 @@ profileAvatarInput.addEventListener("change", () => {
   renderProfileAvatarPreview(profileAvatarInput.files?.[0]);
 });
 document.querySelector("#account-signout").addEventListener("click", () => void signOutToGuest());
+friendRequestButton.addEventListener("click", () => void sendFriendRequest());
+document.querySelector("#friend-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-accept-friend]");
+  if (button) void acceptFriend(button.dataset.acceptFriend);
+});
 exchangeDialog.addEventListener("cancel", (event) => {
   if (exchangeWasPending || exchangeSubmitting) event.preventDefault();
 });

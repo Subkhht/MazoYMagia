@@ -12,7 +12,7 @@ const buildPath = path.join(root, "scripts", "build.js");
 
 test("builds static GitHub Pages assets with its public Supabase config", { timeout: 10000 }, async () => {
   const packageData = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
-  assert.equal(packageData.version, "0.2.0");
+  assert.equal(packageData.version, "0.3.0");
   const build = spawnSync(process.execPath, [buildPath], {
     cwd: root,
     env: {
@@ -97,8 +97,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.2\.0/);
-    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.2\.0"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /v0\.3\.0/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.3\.0"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
     assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
     assert.match(page, /id="open-account"[^>]*aria-label="Crear cuenta o iniciar sesión"/);
     assert.match(page, /<details class="audio-menu" id="audio-settings">/);
@@ -114,8 +114,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /id="profile-avatar-file" type="file" accept="image\/png,image\/jpeg,image\/webp"/);
     assert.match(page, /<b>Escudo<\/b><small>Úsalo como respuesta a Lluvia/);
     assert.match(page, /<b>Intercambio<\/b><small>Elige a otra persona y cambia una carta/);
-    assert.match(page, /NOVEDADES · VERSIÓN 0\.2\.0/);
-    assert.match(page, /<span class="version-badge">v0\.2\.0<\/span>/);
+    assert.match(page, /NOVEDADES · VERSIÓN 0\.3\.0/);
+    assert.match(page, /<span class="version-badge">v0\.3\.0<\/span>/);
     assert.match(page, /class="changelog-entry changelog-current"/);
     assert.match(page, /<details class="changelog-entry changelog-archive"/);
     assert.match(page, /id="exchange-dialog"[^>]*aria-labelledby="exchange-title"/);
@@ -140,6 +140,10 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(appSource, /function cardSprite\(card\)/);
     assert.match(appSource, /comodin-cometa\.svg/);
     assert.match(appSource, /cardSprite\(card\)/);
+    assert.match(appSource, /quick_match/);
+    assert.match(appSource, /create_bot_match/);
+    assert.match(appSource, /bot_turn/);
+    assert.match(appSource, /rematch/);
     assert.match(appSource, /function scheduleAmbientChord\(\)/);
     assert.match(appSource, /new window\.AudioContext\(\)/);
     assert.match(appSource, /playSound\("draw"\)/);
@@ -174,6 +178,10 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
     path.join(root, "supabase", "migrations", "20261231040000_fix_hand_exchange_confirmation.sql"),
     "utf8"
   );
+  const progressionMigration = await fs.readFile(
+    path.join(root, "supabase", "migrations", "20261231050000_progression_quick_match.sql"),
+    "utf8"
+  );
 
   assert.match(page, /id="exchange-player-options"/);
   assert.match(page, /id="exchange-target-cards"/);
@@ -192,5 +200,7 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(migration, /'exchangeTargetHand', v_exchange_target_hand/);
   assert.match(fixMigration, /if v_action_type is distinct from 'complete_hand_exchange' then/);
   assert.match(fixMigration, /game_action_pending_exchange/);
+  assert.doesNotMatch(progressionMigration, /v_result := public\.game_action_v020\(jsonb_build_object\('type', 'join_room'[^\n]*\n\s*end;/);
+  assert.doesNotMatch(progressionMigration, /insert into public\.match_players[\s\S]*?values \([^\n]*\n\s*end;/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });
