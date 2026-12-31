@@ -1,6 +1,6 @@
 {
   "name": "mazo-y-magia",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Un juego de cartas multijugador para navegador",
   "packageManager": "pnpm@12.16.1",

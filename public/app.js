@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
 const lobbyScreen = document.querySelector("#lobby-screen");
-const rulesSection = document.querySelector("#rules-section");
 const gameScreen = document.querySelector("#game-screen");
 const nameInput = document.querySelector("#player-name");
 const roomInput = document.querySelector("#room-code");
@@ -140,7 +139,6 @@ function applyState(nextState, isPrivateState = false) {
   localStorage.setItem("mazo.roomCode", activeRoomCode);
 
   lobbyScreen.classList.add("hidden");
-  rulesSection.classList.add("hidden");
   gameScreen.classList.remove("hidden");
   document.querySelector("#room-code-label").textContent = roomState.roomCode;
   renderPlayers();
@@ -304,7 +302,6 @@ async function runAction(type, details = {}) {
       localStorage.removeItem("mazo.roomCode");
       gameScreen.classList.add("hidden");
       lobbyScreen.classList.remove("hidden");
-      rulesSection.classList.remove("hidden");
       lobbyError.textContent = "";
       return;
     }
@@ -359,8 +356,9 @@ async function playCard(cardId) {
 
 function showToast(message, type = "info") {
   const toast = document.querySelector("#toast");
-  toast.classList.remove("toast-turn", "toast-win", "toast-loss", "toast-enter");
+  toast.classList.remove("toast-turn", "toast-win", "toast-loss", "toast-event", "toast-enter");
   if (type !== "info") toast.classList.add(`toast-${type}`);
+  if (["turn", "win", "loss"].includes(type)) toast.classList.add("toast-event");
   toast.textContent = message;
   toast.classList.remove("hidden");
   void toast.offsetWidth;
@@ -414,6 +412,15 @@ async function initialize() {
 
 document.querySelector("#create-room").addEventListener("click", createRoom);
 document.querySelector("#join-room").addEventListener("click", joinRoom);
+document.querySelector("#open-rules").addEventListener("click", () => {
+  document.querySelector("#rules-dialog").showModal();
+});
+document.querySelector("#open-changelog").addEventListener("click", () => {
+  document.querySelector("#changelog-dialog").showModal();
+});
+document.querySelectorAll("[data-close-dialog]").forEach((button) => {
+  button.addEventListener("click", () => button.closest("dialog").close());
+});
 document.querySelector("#start-game").addEventListener("click", () => void runAction("start_game", { roomCode: activeRoomCode }));
 document.querySelector("#draw-card").addEventListener("click", () => void runAction("draw_card", { roomCode: activeRoomCode }));
 document.querySelector("#end-turn").addEventListener("click", () => void runAction("end_turn", { roomCode: activeRoomCode }));

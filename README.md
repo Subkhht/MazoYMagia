@@ -2,7 +2,7 @@
 
 Juego de cartas multijugador para navegador, con partidas de 2 a 50 personas. Supabase guarda el estado de cada sala en Postgres, valida las acciones con una función transaccional y distribuye cambios mediante canales privados de Realtime.
 
-Versión actual: **0.0.1**. El historial de cambios está en la pantalla de inicio.
+Versión actual: **0.0.2**. El historial de cambios está en la barra superior.
 
 ## Preparar Supabase
 

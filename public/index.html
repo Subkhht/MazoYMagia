@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101322">
     <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
-    <meta name="application-version" content="0.0.1">
+    <meta name="application-version" content="0.0.2">
     <title>Mazo y Magia — una partida entre amigos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./style.css">
@@ -13,45 +13,27 @@
   <body>
     <main class="app-shell">
       <header class="topbar">
-        <a class="brand" href="./" aria-label="Mazo y Magia, inicio">
-          <span class="brand-mark" aria-hidden="true">✦</span>
-          <span>mazo <i>y</i> magia</span>
-        </a>
-        <div class="connection"><span class="connection-dot"></span><span id="connection-label">Conectando…</span></div>
+        <div class="brand-group">
+          <a class="brand" href="./" aria-label="Mazo y Magia, inicio">
+            <span class="brand-mark" aria-hidden="true">✦</span>
+            <span>mazo <i>y</i> magia</span>
+          </a>
+          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.0.2" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.0.2</button>
+        </div>
+        <div class="topbar-actions">
+          <button class="secondary-button topbar-button" id="open-rules" type="button" aria-haspopup="dialog" aria-controls="rules-dialog">¿Cómo jugar?</button>
+          <div class="connection"><span class="connection-dot"></span><span id="connection-label">Conectando…</span></div>
+        </div>
       </header>
 
-      <section class="lobby-screen" id="lobby-screen">
-        <div class="intro">
-          <span class="eyebrow">UN JUEGO DE CARTAS PARA 2–50 PERSONAS</span>
-          <h1>La magia está<br>en <span>tu mano.</span></h1>
-          <p>Combina colores y criaturas, juega tus cartas antes que nadie y que la suerte te acompañe.</p>
-          <div class="sample-cards" aria-hidden="true">
-            <div class="sample-card sample-card-coral"><span>✹</span><small>BRASA</small><b>7</b></div>
-            <div class="sample-card sample-card-teal"><span>☾</span><small>MAREA</small><b>4</b></div>
-            <div class="sample-card sample-card-violet"><span>✦</span><small>COMETA</small><b>↗</b></div>
+      <dialog class="info-dialog rules-dialog" id="rules-dialog" aria-labelledby="rules-title">
+        <div class="dialog-heading">
+          <div class="rules-heading">
+            <span class="eyebrow">FÁCIL DE APRENDER, DIFÍCIL DE SOLTAR</span>
+            <h2 id="rules-title">¿Cómo se juega?</h2>
+            <p>Una partida rápida, un poco de estrategia y la suerte de tu lado.</p>
           </div>
-        </div>
-        <div class="lobby-card">
-          <div class="lobby-tabs"><span class="tab-active">Jugar ahora</span><span>Sin descargas</span></div>
-          <label for="player-name">Tu nombre</label>
-          <input id="player-name" maxlength="18" autocomplete="nickname" placeholder="¿Cómo te llamas?">
-          <button class="primary-button" id="create-room">Crear una sala <span>↗</span></button>
-          <div class="divider"><span>o entra en una partida</span></div>
-          <label for="room-code">Código de sala</label>
-          <div class="join-row">
-            <input id="room-code" maxlength="5" autocomplete="off" placeholder="ABCDE">
-            <button class="secondary-button" id="join-room">Unirme</button>
-          </div>
-          <p class="form-hint">Comparte el código con tus amigos para que se unan.</p>
-          <p class="error-message" id="lobby-error" role="alert"></p>
-        </div>
-      </section>
-
-      <section class="rules-section" id="rules-section" aria-labelledby="rules-title">
-        <div class="rules-heading">
-          <span class="eyebrow">FÁCIL DE APRENDER, DIFÍCIL DE SOLTAR</span>
-          <h2 id="rules-title">¿Cómo se juega?</h2>
-          <p>Una partida rápida, un poco de estrategia y la suerte de tu lado.</p>
+          <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
         </div>
         <div class="rules-grid">
           <article class="rule-card">
@@ -87,23 +69,65 @@
             <div class="special-item"><span class="special-icon special-violet">✴</span><span><b>Cometa</b><small>Comodín: elige el color que debe jugarse.</small></span></div>
           </div>
         </div>
-        <section class="changelog-section" id="changelog" aria-labelledby="changelog-title">
+      </dialog>
+
+      <dialog class="info-dialog changelog-dialog" id="changelog-dialog" aria-labelledby="changelog-title">
+        <div class="dialog-heading">
           <div class="changelog-heading">
-            <span class="eyebrow">VERSIÓN ACTUAL · 0.0.1</span>
+            <span class="eyebrow">VERSIÓN ACTUAL · 0.0.2</span>
             <h2 id="changelog-title">Historial de cambios</h2>
           </div>
-          <article class="changelog-entry">
-            <span class="version-badge">v0.0.1</span>
-            <div>
-              <h3>Primera versión jugable</h3>
-              <ul>
-                <li>Salas multijugador para 2–50 personas.</li>
-                <li>Partidas sincronizadas con Supabase y manos privadas.</li>
-                <li>Cartas especiales, reglas y turnos en tiempo real.</li>
-              </ul>
-            </div>
-          </article>
-        </section>
+          <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
+        </div>
+        <article class="changelog-entry">
+          <span class="version-badge">v0.0.2</span>
+          <div>
+            <h3>Mejoras de interfaz y experiencia de juego</h3>
+            <ul>
+              <li>Reglas e historial accesibles desde la barra superior.</li>
+              <li>Avisos de turno, victoria y derrota grandes, centrados y animados.</li>
+              <li>Acceso a la partida más claro desde la pantalla de inicio.</li>
+            </ul>
+          </div>
+        </article>
+        <article class="changelog-entry">
+          <span class="version-badge">v0.0.1</span>
+          <div>
+            <h3>Primera versión jugable</h3>
+            <ul>
+              <li>Salas multijugador para 2–50 personas.</li>
+              <li>Partidas sincronizadas con Supabase y manos privadas.</li>
+              <li>Cartas especiales, reglas y turnos en tiempo real.</li>
+            </ul>
+          </div>
+        </article>
+      </dialog>
+
+      <section class="lobby-screen" id="lobby-screen">
+        <div class="intro">
+          <span class="eyebrow">UN JUEGO DE CARTAS PARA 2–50 PERSONAS</span>
+          <h1>La magia está<br>en <span>tu mano.</span></h1>
+          <p>Combina colores y criaturas, juega tus cartas antes que nadie y que la suerte te acompañe.</p>
+          <div class="sample-cards" aria-hidden="true">
+            <div class="sample-card sample-card-coral"><span>✹</span><small>BRASA</small><b>7</b></div>
+            <div class="sample-card sample-card-teal"><span>☾</span><small>MAREA</small><b>4</b></div>
+            <div class="sample-card sample-card-violet"><span>✦</span><small>COMETA</small><b>↗</b></div>
+          </div>
+        </div>
+        <div class="lobby-card">
+          <div class="lobby-tabs"><span class="tab-active">Jugar ahora</span></div>
+          <label for="player-name">Tu nombre</label>
+          <input id="player-name" maxlength="18" autocomplete="nickname" placeholder="¿Cómo te llamas?">
+          <button class="primary-button" id="create-room">Crear una sala <span>↗</span></button>
+          <div class="divider"><span>o entra en una partida</span></div>
+          <label for="room-code">Código de sala</label>
+          <div class="join-row">
+            <input id="room-code" maxlength="5" autocomplete="off" placeholder="ABCDE">
+            <button class="secondary-button" id="join-room">Unirme</button>
+          </div>
+          <p class="form-hint">Comparte el código con tus amigos para que se unan.</p>
+          <p class="error-message" id="lobby-error" role="alert"></p>
+        </div>
       </section>
 
       <section class="game-screen hidden" id="game-screen">

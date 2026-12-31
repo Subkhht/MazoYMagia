@@ -80,7 +80,11 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.0\.1/);
+    assert.match(page, /v0\.0\.2/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.0\.2"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
+    assert.match(page, /<dialog[^>]*id="rules-dialog"[^>]*aria-labelledby="rules-title"/);
+    assert.match(page, /<dialog[^>]*id="changelog-dialog"[^>]*aria-labelledby="changelog-title"/);
     assert.equal(configResponse.headers.get("cache-control"), "no-store");
     const config = await configResponse.text();
     assert.match(config, /https:\/\/demo\.supabase\.co/);
