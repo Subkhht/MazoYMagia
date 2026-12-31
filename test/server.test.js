@@ -104,12 +104,16 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.doesNotMatch(config, /service_role|sb_secret/);
     assert.equal(appResponse.status, 200);
     const app = await appResponse.text();
+    const appSource = await fs.readFile(path.join(root, "public", "app.js"), "utf8");
     assert.match(app, /game_action/);
     assert.match(app, /signInWithPassword/);
     assert.match(app, /storage\.from\("avatars"\)/);
     assert.match(app, /begin_hand_exchange/);
     assert.match(app, /complete_hand_exchange/);
     assert.match(app, /exchangeTargetHand/);
+    assert.match(appSource, /shield:\s*"🛡"/);
+    assert.match(appSource, /type === "escudo" \? symbols\.shield/);
+    assert.match(appSource, /if \(symbol === undefined\) return card\?\.name \|\| "✦"/);
     assert.match(app, /pendingDraw/);
     assert.equal(faviconResponse.headers.get("content-type"), "image/svg+xml");
   } finally {

@@ -160,7 +160,10 @@ async function activateUser(user) {
 }
 
 function cardSymbol(card) {
-  return typeof symbols[card.type] === "function" ? symbols[card.type](card) : symbols[card.type];
+  const type = typeof card?.type === "string" ? card.type.trim().toLowerCase() : "";
+  const symbol = symbols[card?.type] ?? symbols[type] ?? (type === "escudo" ? symbols.shield : undefined);
+  if (symbol === undefined) return card?.name || "✦";
+  return typeof symbol === "function" ? symbol(card) : symbol;
 }
 
 function cardColor(card) {
