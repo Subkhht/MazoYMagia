@@ -2,17 +2,19 @@
 
 Juego de cartas multijugador para navegador, con partidas de 2 a 50 personas. Supabase guarda el estado de cada sala en Postgres, valida las acciones con una función transaccional y distribuye cambios mediante canales privados de Realtime.
 
-Versión actual: **0.0.2**. El historial de cambios está en la barra superior.
+Versión actual: **0.1.0**. El historial de cambios está en la barra superior.
 
 ## Preparar Supabase
 
 1. Crea un proyecto en Supabase.
-2. En **Authentication → Sign In / Providers**, habilita **Allow new users to sign up** y **Anonymous**.
+2. En **Authentication → Sign In / Providers**, habilita **Allow new users to sign up**, **Email** y **Anonymous**.
 3. En **Realtime → Settings**, desactiva el acceso público a los canales.
-4. Ejecuta el SQL de [`supabase/migrations/20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql) en el SQL Editor del proyecto.
+4. Ejecuta en orden las migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql) y [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql) en el SQL Editor del proyecto.
 5. Copia la URL del proyecto y su clave **Publishable** desde el panel **Connect**.
 
-La clave Publishable está diseñada para estar en el navegador. No pongas una clave `Secret` ni `service_role` en el cliente.
+Las cuentas se registran con correo y contraseña; el nombre de usuario es el nombre público del perfil y debe ser único, sin distinguir mayúsculas de minúsculas. Supabase Auth gestiona las contraseñas: la aplicación no las guarda en la tabla de perfiles y no se almacenan en texto claro. Los nombres de usuario admiten de 3 a 18 letras, números o guiones bajos. El acceso anónimo sigue disponible sin cambios.
+
+Las imágenes de perfil se guardan en el bucket público `avatars`, en PNG, JPEG o WebP de hasta 2 MB; otros jugadores pueden verlas. La clave Publishable está diseñada para estar en el navegador. No pongas una clave `Secret` ni `service_role` en el cliente.
 
 ## Ejecutar localmente
 

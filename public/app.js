@@ -9,6 +9,20 @@ const connectionLabel = document.querySelector("#connection-label");
 const connectionDot = document.querySelector(".connection-dot");
 const createRoomButton = document.querySelector("#create-room");
 const joinRoomButton = document.querySelector("#join-room");
+const accountButton = document.querySelector("#open-account");
+const accountDialog = document.querySelector("#account-dialog");
+const accountForm = document.querySelector("#account-form");
+const accountSubmitButton = document.querySelector("#account-submit");
+const accountMessage = document.querySelector("#account-message");
+const accountError = document.querySelector("#account-error");
+const accountUsernameField = document.querySelector("#account-username-field");
+const accountUsernameInput = document.querySelector("#account-username");
+const accountEmailInput = document.querySelector("#account-email");
+const accountPasswordInput = document.querySelector("#account-password");
+const profileForm = document.querySelector("#profile-form");
+const profileUsernameInput = document.querySelector("#profile-username");
+const profileAvatarInput = document.querySelector("#profile-avatar-file");
+const profileSaveButton = document.querySelector("#save-profile");
 const colors = {
   coral: { name: "Brasa", symbol: "✹" },
   teal: { name: "Marea", symbol: "☾" },
@@ -20,6 +34,10 @@ const symbols = { number: (card) => card.value, skip: "⏭", reverse: "↻", dra
 
 let supabase;
 let playerId;
+let currentUser;
+let currentProfile;
+let accountMode = "signin";
+let avatarPreviewUrl;
 let roomState;
 let stateHasPrivateHand = false;
 let roomChannel;
@@ -39,6 +57,93 @@ function escapeHtml(value) {
   return value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character]);
+}
+
+function setAccountFeedback(message = "", error = "") {
+  accountMessage.textContent = message;
+  accountError.textContent = error;
+}
+
+function setAccountMode(mode) {
+  accountMode = mode;
+  const signingUp = mode === "signup";
+  accountUsernameField.classList.toggle("hidden", !signingUp);
+  accountUsernameInput.required = signingUp;
+  accountUsernameInput.disabled = !signingUp;
+  accountPasswordInput.autocomplete = signingUp ? "new-password" : "current-password";
+  accountSubmitButton.textContent = signingUp ? "Crear cuenta" : "Iniciar sesión";
+  document.querySelector("#account-signin-tab").classList.toggle("account-tab-active", !signingUp);
+  document.querySelector("#account-signup-tab").classList.toggle("account-tab-active", signingUp);
+  document.querySelector("#account-signin-tab").setAttribute("aria-pressed", String(!signingUp));
+  document.querySelector("#account-signup-tab").setAttribute("aria-pressed", String(signingUp));
+  setAccountFeedback();
+}
+
+function renderProfileAvatarPreview(file) {
+  if (avatarPreviewUrl) {
+    URL.revokeObjectURL(avatarPreviewUrl);
+    avatarPreviewUrl = undefined;
+  }
+  const preview = document.querySelector("#profile-avatar-preview");
+  preview.replaceChildren();
+  let imageUrl;
+  if (file) {
+    avatarPreviewUrl = URL.createObjectURL(file);
+    imageUrl = avatarPreviewUrl;
+  } else if (currentProfile?.avatar_path) {
+    imageUrl = supabase.storage.from("avatars").getPublicUrl(currentProfile.avatar_path).data.publicUrl;
+  }
+  if (imageUrl) {
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = "";
+    preview.append(image);
+  } else {
+    const initial = document.createElement("span");
+    initial.textContent = currentProfile?.username?.slice(0, 1).toUpperCase() || "✦";
+    preview.append(initial);
+  }
+}
+
+function renderAccountDialog() {
+  const hasAccount = Boolean(currentUser && !currentUser.is_anonymous && currentProfile);
+  document.querySelector("#account-auth-panel").classList.toggle("hidden", hasAccount);
+  document.querySelector("#account-profile-panel").classList.toggle("hidden", !hasAccount);
+  accountButton.textContent = hasAccount ? "Mi perfil" : "Cuenta";
+  accountButton.setAttribute(
+    "aria-label",
+    hasAccount ? `Perfil de ${currentProfile.username}` : "Crear cuenta o iniciar sesión"
+  );
+  if (hasAccount) {
+    profileUsernameInput.value = currentProfile.username;
+    renderProfileAvatarPreview();
+  } else {
+    nameInput.value = "";
+    nameInput.readOnly = false;
+  }
+}
+
+async function loadAccountProfile(user) {
+  if (user.is_anonymous) {
+    currentProfile = undefined;
+    return;
+  }
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("username, avatar_path")
+    .eq("id", user.id)
+    .single();
+  if (error) throw error;
+  currentProfile = data;
+}
+
+async function activateUser(user) {
+  currentUser = user;
+  playerId = user.id;
+  await loadAccountProfile(user);
+  nameInput.value = currentProfile?.username || "";
+  nameInput.readOnly = Boolean(currentProfile);
+  renderAccountDialog();
 }
 
 function cardSymbol(card) {
@@ -66,8 +171,11 @@ function renderPlayers() {
     const isTurn = roomState.status === "playing" && player.id === roomState.currentPlayerId;
     const isMe = player.id === playerId;
     const avatarColors = ["#ff927e", "#64e3cd", "#ffdc78", "#c7a4ff"];
+    const avatar = player.avatarPath
+      ? `<img class="player-avatar" src="${escapeHtml(supabase.storage.from("avatars").getPublicUrl(player.avatarPath).data.publicUrl)}" alt="" loading="lazy">`
+      : `<span class="player-avatar" style="background:${avatarColors[index % avatarColors.length]}">${escapeHtml(player.name.slice(0, 1).toUpperCase())}</span>`;
     return `<li class="player-item ${isTurn ? "active" : ""}">
-      <span class="player-avatar" style="background:${avatarColors[index % avatarColors.length]}">${escapeHtml(player.name.slice(0, 1).toUpperCase())}</span>
+      ${avatar}
       <span class="player-name">${escapeHtml(player.name)}${isMe ? " (tú)" : ""}</span>
       ${player.id === roomState.hostId ? '<span class="host-tag">★</span>' : ""}
       <span class="player-count">${player.cardCount} cartas</span>
@@ -315,7 +423,7 @@ async function runAction(type, details = {}) {
 }
 
 function requireName() {
-  const name = nameInput.value.trim();
+  const name = currentProfile?.username || nameInput.value.trim();
   if (!name) {
     lobbyError.textContent = "Escribe un nombre antes de continuar.";
     nameInput.focus();
@@ -367,9 +475,188 @@ function showToast(message, type = "info") {
   toastTimer = setTimeout(() => toast.classList.add("hidden"), type === "win" || type === "loss" ? 5500 : 3500);
 }
 
+async function submitAccountForm(event) {
+  event.preventDefault();
+  setAccountFeedback();
+  if (!supabase) {
+    setAccountFeedback("", "No se pudo conectar con Supabase.");
+    return;
+  }
+  if (!gameScreen.classList.contains("hidden")) {
+    setAccountFeedback("", "Sal de la sala antes de cambiar de cuenta.");
+    return;
+  }
+
+  const email = accountEmailInput.value.trim();
+  const password = accountPasswordInput.value;
+  accountSubmitButton.disabled = true;
+  try {
+    if (accountMode === "signup") {
+      const username = accountUsernameInput.value.trim();
+      if (!/^[A-Za-z0-9_-]{3,18}$/.test(username)) {
+        throw new Error("El nombre debe tener entre 3 y 18 letras, números o guiones bajos.");
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { username } },
+      });
+      if (error) throw error;
+      if (!data.user) throw new Error("Supabase no devolvió la cuenta creada.");
+      if (data.session) {
+        localStorage.removeItem("mazo.roomCode");
+        await activateUser(data.user);
+        setAccountFeedback("Cuenta creada. Ya puedes añadir una imagen a tu perfil.");
+      } else {
+        setAccountMode("signin");
+        setAccountEmailInput.value = email;
+        setAccountFeedback("Cuenta creada. Confirma el correo y luego inicia sesión para completar tu perfil.");
+      }
+      accountPasswordInput.value = "";
+      return;
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (!data.user) throw new Error("Supabase no devolvió la sesión iniciada.");
+    localStorage.removeItem("mazo.roomCode");
+    await activateUser(data.user);
+    accountPasswordInput.value = "";
+    setAccountFeedback("Sesión iniciada. Completa tu perfil antes de crear o unirte a una sala.");
+  } catch (error) {
+    setAccountFeedback("", error.message || "No se pudo completar la operación de cuenta.");
+  } finally {
+    accountSubmitButton.disabled = false;
+  }
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+  setAccountFeedback();
+  if (!currentUser || currentUser.is_anonymous || !currentProfile) {
+    setAccountFeedback("", "Inicia sesión para editar tu perfil.");
+    return;
+  }
+
+  const username = profileUsernameInput.value.trim();
+  if (!/^[A-Za-z0-9_-]{3,18}$/.test(username)) {
+    setAccountFeedback("", "El nombre debe tener entre 3 y 18 letras, números o guiones bajos.");
+    return;
+  }
+  const file = profileAvatarInput.files?.[0];
+  const extensionByType = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+  if (file && !extensionByType[file.type]) {
+    setAccountFeedback("", "La imagen debe ser PNG, JPEG o WebP.");
+    return;
+  }
+  if (file && file.size > 2 * 1024 * 1024) {
+    setAccountFeedback("", "La imagen no puede superar los 2 MB.");
+    return;
+  }
+
+  profileSaveButton.disabled = true;
+  let uploadedPath;
+  let profileSaved = false;
+  const previousAvatarPath = currentProfile.avatar_path;
+  try {
+    let avatarPath = previousAvatarPath;
+    if (file) {
+      avatarPath = `${currentUser.id}/${crypto.randomUUID()}.${extensionByType[file.type]}`;
+      const { error } = await supabase.storage.from("avatars").upload(avatarPath, file, {
+        cacheControl: "3600",
+        contentType: file.type,
+        upsert: false,
+      });
+      if (error) throw error;
+      uploadedPath = avatarPath;
+    }
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ username, avatar_path: avatarPath })
+      .eq("id", currentUser.id)
+      .select("username, avatar_path")
+      .single();
+    if (error) throw error;
+    if (!data) throw new Error("No se pudo recuperar el perfil actualizado.");
+
+    currentProfile = data;
+    profileSaved = true;
+    nameInput.value = data.username;
+    nameInput.readOnly = true;
+    profileAvatarInput.value = "";
+    renderAccountDialog();
+    setAccountFeedback("Perfil guardado.");
+
+    if (previousAvatarPath && previousAvatarPath !== data.avatar_path) {
+      const { error: removeError } = await supabase.storage.from("avatars").remove([previousAvatarPath]);
+      if (removeError) {
+        setAccountFeedback(`Perfil guardado, pero no se pudo borrar la imagen anterior: ${removeError.message}`);
+      }
+    }
+  } catch (error) {
+    let cleanupWarning = "";
+    if (uploadedPath && !profileSaved) {
+      try {
+        const { error: cleanupError } = await supabase.storage.from("avatars").remove([uploadedPath]);
+        if (cleanupError) cleanupWarning = ` No se pudo borrar la imagen subida: ${cleanupError.message}`;
+      } catch (cleanupError) {
+        cleanupWarning = ` No se pudo borrar la imagen subida: ${cleanupError.message}`;
+      }
+    }
+    setAccountFeedback("", `${error.message || "No se pudo guardar el perfil."}${cleanupWarning}`);
+  } finally {
+    profileSaveButton.disabled = false;
+  }
+}
+
+async function signOutToGuest() {
+  setAccountFeedback();
+  if (!supabase) {
+    setAccountFeedback("", "No se pudo conectar con Supabase.");
+    return;
+  }
+  if (!gameScreen.classList.contains("hidden")) {
+    setAccountFeedback("", "Sal de la sala antes de cambiar de cuenta.");
+    return;
+  }
+  const signOutButton = document.querySelector("#account-signout");
+  signOutButton.disabled = true;
+  try {
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) throw signOutError;
+    localStorage.removeItem("mazo.roomCode");
+    currentUser = undefined;
+    currentProfile = undefined;
+    playerId = undefined;
+    nameInput.value = "";
+    nameInput.readOnly = false;
+    renderAccountDialog();
+
+    const { data, error } = await supabase.auth.signInAnonymously();
+    if (error) throw error;
+    if (!data.user) throw new Error("Supabase no devolvió la sesión de invitado.");
+    await activateUser(data.user);
+    accountDialog.close();
+    showToast("Sesión cerrada. Puedes seguir jugando como invitado.");
+  } catch (error) {
+    if (!currentUser) {
+      connectionLabel.textContent = "Desconectado";
+      connectionDot.classList.remove("online");
+      createRoomButton.disabled = true;
+      joinRoomButton.disabled = true;
+      accountButton.disabled = true;
+    }
+    setAccountFeedback("", error.message || "No se pudo cambiar a una sesión de invitado.");
+  } finally {
+    signOutButton.disabled = false;
+  }
+}
+
 async function initialize() {
   createRoomButton.disabled = true;
   joinRoomButton.disabled = true;
+  accountButton.disabled = true;
   const config = window.MAZO_CONFIG || {};
   if (!config.supabaseUrl || !config.publishableKey) {
     connectionLabel.textContent = "Falta configurar Supabase";
@@ -389,11 +676,12 @@ async function initialize() {
     }
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError) throw userError;
-    playerId = userData.user.id;
+    await activateUser(userData.user);
     connectionLabel.textContent = "Conectado";
     connectionDot.classList.add("online");
     createRoomButton.disabled = false;
     joinRoomButton.disabled = false;
+    accountButton.disabled = false;
 
     const savedRoomCode = localStorage.getItem("mazo.roomCode");
     if (savedRoomCode) {
@@ -410,8 +698,30 @@ async function initialize() {
   }
 }
 
+setAccountMode("signin");
 document.querySelector("#create-room").addEventListener("click", createRoom);
 document.querySelector("#join-room").addEventListener("click", joinRoom);
+accountButton.addEventListener("click", () => {
+  if (!gameScreen.classList.contains("hidden")) {
+    showToast("Sal de la sala para gestionar tu cuenta.");
+    return;
+  }
+  setAccountFeedback();
+  renderAccountDialog();
+  accountDialog.showModal();
+});
+document.querySelector("#account-signin-tab").addEventListener("click", () => setAccountMode("signin"));
+document.querySelector("#account-signup-tab").addEventListener("click", () => setAccountMode("signup"));
+accountForm.addEventListener("submit", (event) => void submitAccountForm(event));
+profileForm.addEventListener("submit", (event) => void saveProfile(event));
+accountDialog.addEventListener("close", () => {
+  profileAvatarInput.value = "";
+  renderProfileAvatarPreview();
+});
+profileAvatarInput.addEventListener("change", () => {
+  renderProfileAvatarPreview(profileAvatarInput.files?.[0]);
+});
+document.querySelector("#account-signout").addEventListener("click", () => void signOutToGuest());
 document.querySelector("#open-rules").addEventListener("click", () => {
   document.querySelector("#rules-dialog").showModal();
 });

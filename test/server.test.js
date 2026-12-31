@@ -80,18 +80,26 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.0\.2/);
-    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.0\.2"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /v0\.1\.0/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.1\.0"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
     assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
+    assert.match(page, /id="open-account"[^>]*aria-label="Crear cuenta o iniciar sesión"/);
     assert.match(page, /<dialog[^>]*id="rules-dialog"[^>]*aria-labelledby="rules-title"/);
     assert.match(page, /<dialog[^>]*id="changelog-dialog"[^>]*aria-labelledby="changelog-title"/);
+    assert.match(page, /<dialog[^>]*id="account-dialog"[^>]*aria-labelledby="account-title"/);
+    assert.match(page, /id="account-email" type="email"/);
+    assert.match(page, /id="account-password" type="password"/);
+    assert.match(page, /id="profile-avatar-file" type="file" accept="image\/png,image\/jpeg,image\/webp"/);
     assert.equal(configResponse.headers.get("cache-control"), "no-store");
     const config = await configResponse.text();
     assert.match(config, /https:\/\/demo\.supabase\.co/);
     assert.match(config, /sb_publishable_example/);
     assert.doesNotMatch(config, /service_role|sb_secret/);
     assert.equal(appResponse.status, 200);
-    assert.match(await appResponse.text(), /game_action/);
+    const app = await appResponse.text();
+    assert.match(app, /game_action/);
+    assert.match(app, /signInWithPassword/);
+    assert.match(app, /storage\.from\("avatars"\)/);
     assert.equal(faviconResponse.headers.get("content-type"), "image/svg+xml");
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
