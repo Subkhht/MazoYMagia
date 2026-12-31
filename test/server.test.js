@@ -144,6 +144,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(appSource, /create_bot_match/);
     assert.match(appSource, /bot_turn/);
     assert.match(appSource, /rematch/);
+    assert.match(appSource, /async function resetRoomScreen/);
+    assert.match(appSource, /if \(type === "leave_room"\)/);
     assert.match(appSource, /function scheduleAmbientChord\(\)/);
     assert.match(appSource, /new window\.AudioContext\(\)/);
     assert.match(appSource, /playSound\("draw"\)/);
@@ -202,5 +204,11 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(fixMigration, /game_action_pending_exchange/);
   assert.doesNotMatch(progressionMigration, /v_result := public\.game_action_v020\(jsonb_build_object\('type', 'join_room'[^\n]*\n\s*end;/);
   assert.doesNotMatch(progressionMigration, /insert into public\.match_players[\s\S]*?values \([^\n]*\n\s*end;/);
+  assert.match(progressionMigration, /if v_action_type = 'leave_room' then[\s\S]*not exists[\s\S]*return jsonb_build_object\('left', true\)/);
+  assert.match(progressionMigration, /drop policy if exists "Players can read their match history"/);
+  assert.match(progressionMigration, /to_regprocedure\('public\.game_action_v020\(jsonb\)'\) is null/);
+  assert.match(progressionMigration, /state ->> 'sourceRoomCode' = v_source_room_code/);
+  assert.match(progressionMigration, /'sourceRoomCode', v_source_room_code/);
+  assert.match(progressionMigration, /delete from public\.game_rooms where code = v_source_room_code/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });

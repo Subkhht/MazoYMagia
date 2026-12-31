@@ -87,6 +87,7 @@ grant select, insert, update, delete on public.player_cosmetics to authenticated
 grant select, insert, update, delete on public.friendships to authenticated;
 grant insert, delete on public.matchmaking_queue to authenticated;
 
+drop policy if exists "Players can read their match history" on public.match_history;
 create policy "Players can read their match history"
 on public.match_history for select to authenticated
 using (exists (
@@ -95,19 +96,23 @@ using (exists (
     and match_players.user_id = auth.uid()
 ));
 
+drop policy if exists "Players can read their match entries" on public.match_players;
 create policy "Players can read their match entries"
 on public.match_players for select to authenticated
 using (user_id = auth.uid());
 
+drop policy if exists "Players can read owned cosmetics" on public.player_cosmetics;
 create policy "Players can read owned cosmetics"
 on public.player_cosmetics for select to authenticated
 using (user_id = auth.uid());
 
+drop policy if exists "Players can manage friendship sides" on public.friendships;
 create policy "Players can manage friendship sides"
 on public.friendships for all to authenticated
 using (requester_id = auth.uid() or recipient_id = auth.uid())
 with check (requester_id = auth.uid() or recipient_id = auth.uid());
 
+drop policy if exists "Players can manage their matchmaking entry" on public.matchmaking_queue;
 create policy "Players can manage their matchmaking entry"
 on public.matchmaking_queue for all to authenticated
 using (user_id = auth.uid())
@@ -234,7 +239,16 @@ $$;
 revoke all on function private.reset_and_increment_daily(public.profiles, text) from public, anon, authenticated;
 revoke all on function private.record_match_result(text, jsonb, uuid) from public, anon, authenticated;
 
-alter function public.game_action(jsonb) rename to game_action_v020;
+do $$
+begin
+  if to_regprocedure('public.game_action_v020(jsonb)') is null then
+    if to_regprocedure('public.game_action(jsonb)') is null then
+      raise exception 'No se encontró public.game_action(jsonb) para instalar la progresión.';
+    end if;
+    execute 'alter function public.game_action(jsonb) rename to game_action_v020';
+  end if;
+end;
+$$;
 revoke all on function public.game_action_v020(jsonb) from public, anon, authenticated;
 
 create or replace function public.game_action(p_action jsonb)
@@ -278,6 +292,20 @@ begin
   end if;
   v_action_type := p_action ->> 'type';
   v_room_code := upper(btrim(coalesce(p_action ->> 'roomCode', '')));
+
+  if v_action_type = 'leave_room' then
+    if v_room_code !~ '^[A-Z0-9]{5}$' then
+      return jsonb_build_object('left', true);
+    end if;
+    if not exists (
+      select 1
+      from public.game_room_members
+      where room_code = v_room_code
+        and user_id = v_user_id
+    ) then
+      return jsonb_build_object('left', true);
+    end if;
+  end if;
 
   if v_action_type = 'play_card' then
     select state into v_state
@@ -478,9 +506,49 @@ begin
 
   if v_action_type = 'rematch' then
     v_source_room_code := upper(btrim(coalesce(p_action ->> 'roomCode', '')));
-    select state into v_state from public.game_rooms where code = v_source_room_code;
+    select state into v_state
+    from public.game_rooms
+    where code = v_source_room_code
+    for update;
     if not found then
+      select code, state into v_room_code, v_state
+      from public.game_rooms
+      where state ->> 'sourceRoomCode' = v_source_room_code
+        and state ->> 'status' in ('waiting', 'playing')
+        and exists (
+          select 1
+          from public.game_room_members
+          where room_code = game_rooms.code
+            and user_id = v_user_id
+        )
+      limit 1;
+      if found then
+        return private.project_game_state(v_state, v_user_id);
+      end if;
       raise exception 'La partida ya no está disponible.';
+    end if;
+    if not exists (
+      select 1
+      from public.game_room_members
+      where room_code = v_source_room_code
+        and user_id = v_user_id
+    ) then
+      raise exception 'No perteneces a esta partida.';
+    end if;
+
+    select code, state into v_room_code, v_result
+    from public.game_rooms
+    where state ->> 'sourceRoomCode' = v_source_room_code
+      and state ->> 'status' in ('waiting', 'playing')
+      and exists (
+        select 1
+        from public.game_room_members
+        where room_code = game_rooms.code
+          and user_id = v_user_id
+      )
+    limit 1;
+    if found then
+      return private.project_game_state(v_result, v_user_id);
     end if;
     if v_state ->> 'status' <> 'finished' then
       raise exception 'Solo puedes pedir revancha al terminar la partida.';
@@ -493,11 +561,6 @@ begin
     v_name := coalesce(nullif(v_name, ''), 'Jugador');
     v_result := public.game_action_v020(jsonb_build_object('type', 'create_room', 'name', v_name));
     v_room_code := v_result ->> 'roomCode';
-
-    select state into v_state from public.game_rooms where code = v_room_code for update;
-    select state into v_state
-    from public.game_rooms
-    where code = v_source_room_code;
     v_players := v_state -> 'players';
 
     v_players := (
@@ -509,8 +572,23 @@ begin
       where player.value ->> 'isBot' is distinct from 'true'
     );
 
-    if jsonb_array_length(v_players) < 2 then
-      v_players := '[]'::jsonb;
+    if v_state ->> 'mode' = 'bots' then
+      select count(*) into v_bot_count
+      from jsonb_array_elements(coalesce(v_state -> 'players', '[]'::jsonb)) as player(value)
+      where player.value ->> 'isBot' = 'true';
+      for v_index in 1..v_bot_count loop
+        v_players := v_players || jsonb_build_array(jsonb_build_object(
+          'id', gen_random_uuid(),
+          'name', case v_index
+            when 1 then 'Bot Luna'
+            when 2 then 'Bot Sol'
+            when 3 then 'Bot Trueno'
+            else 'Bot ' || v_index::text
+          end,
+          'isBot', true,
+          'hand', '[]'::jsonb
+        ));
+      end loop;
     end if;
 
     select state into v_state from public.game_rooms where code = v_room_code for update;
@@ -519,18 +597,18 @@ begin
       'hostId', v_user_id,
       'status', 'waiting',
       'mode', 'rematch',
-      'rematch', true
+      'rematch', true,
+      'sourceRoomCode', v_source_room_code
     );
     for v_index in 0..jsonb_array_length(v_players) - 1 loop
-      begin
+      if v_players -> v_index ->> 'isBot' is distinct from 'true' then
         insert into public.game_room_members(room_code, user_id)
         values (v_room_code, (v_players -> v_index ->> 'id')::uuid)
         on conflict do nothing;
-      exception when invalid_text_representation then
-        null;
-      end;
+      end if;
     end loop;
     update public.game_rooms set state = v_state where code = v_room_code;
+    delete from public.game_rooms where code = v_source_room_code;
     return private.publish_game_state(v_room_code, v_state, v_user_id, '{}'::uuid[]);
   end if;
 

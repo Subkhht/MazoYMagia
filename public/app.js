@@ -922,24 +922,8 @@ async function runAction(type, details = {}) {
   try {
     const result = await callAction(type, details);
     if (type === "create_room" || type === "join_room") playSound("room");
-    if (type === "leave_room" && result?.left) {
-      await removeRoomChannels();
-      roomState = undefined;
-      activeRoomCode = undefined;
-      stateHasPrivateHand = false;
-      renderedHandIds = new Set();
-      discardCardId = undefined;
-      exchangeCardId = undefined;
-      exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
-      exchangeSubmitting = false;
-      exchangeError = "";
-      exchangeWasPending = false;
-      if (exchangeDialog.open) exchangeDialog.close();
-      gameScreen.classList.remove("game-winner", "game-loser");
-      localStorage.removeItem("mazo.roomCode");
-      gameScreen.classList.add("hidden");
-      lobbyScreen.classList.remove("hidden");
-      lobbyError.textContent = "";
+    if (type === "leave_room") {
+      await resetRoomScreen();
       return { ok: true };
     }
     if (result?.roomCode) {
@@ -949,9 +933,34 @@ async function runAction(type, details = {}) {
     return { ok: true };
   } catch (error) {
     const message = error.message || "No se pudo completar esa acción.";
+    if (type === "leave_room") {
+      await resetRoomScreen();
+      return { ok: true };
+    }
     showError(message);
     return { ok: false, error: message };
   }
+}
+
+async function resetRoomScreen() {
+  await removeRoomChannels();
+  roomState = undefined;
+  activeRoomCode = undefined;
+  stateHasPrivateHand = false;
+  renderedHandIds = new Set();
+  discardCardId = undefined;
+  exchangeCardId = undefined;
+  exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+  exchangeSubmitting = false;
+  exchangeError = "";
+  exchangeWasPending = false;
+  clearTimeout(botTurnTimer);
+  if (exchangeDialog.open) exchangeDialog.close();
+  gameScreen.classList.remove("game-winner", "game-loser");
+  localStorage.removeItem("mazo.roomCode");
+  gameScreen.classList.add("hidden");
+  lobbyScreen.classList.remove("hidden");
+  lobbyError.textContent = "";
 }
 
 function requireName() {
@@ -1243,6 +1252,12 @@ async function initialize() {
       try {
         await subscribeToRoom(savedRoomCode);
       } catch (error) {
+        await removeRoomChannels();
+        localStorage.removeItem("mazo.roomCode");
+        roomState = undefined;
+        activeRoomCode = undefined;
+        gameScreen.classList.add("hidden");
+        lobbyScreen.classList.remove("hidden");
         showError(`No se pudo recuperar la sala: ${error.message}`);
       }
     }
