@@ -746,6 +746,16 @@ function applyState(nextState, isPrivateState = false) {
   renderExchangeDialog();
   announceGameTransition(previousState, roomState);
   scheduleBotTurn();
+  if (nextState.rematchRoomCode && nextState.rematchRoomCode !== nextState.roomCode) {
+    const sourceRoomCode = nextState.roomCode;
+    const rematchRoomCode = nextState.rematchRoomCode;
+    queueMicrotask(() => {
+      if (activeRoomCode !== sourceRoomCode) return;
+      void subscribeToRoom(rematchRoomCode).catch((error) => {
+        showError(`No se pudo abrir la revancha: ${error.message}`);
+      });
+    });
+  }
 }
 
 function scheduleBotTurn() {
@@ -1024,7 +1034,20 @@ function showToast(message, type = "info") {
   void toast.offsetWidth;
   toast.classList.add("toast-enter");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.add("hidden"), type === "win" || type === "loss" ? 5500 : 3500);
+  toastTimer = setTimeout(() => toast.classList.add("hidden"), type === "win" || type === "loss" ? 3000 : 2000);
+}
+
+async function requestRematch(button, roomCode) {
+  if (!roomCode || button.disabled) return;
+  button.disabled = true;
+  try {
+    await runAction("rematch", {
+      roomCode,
+      name: currentProfile?.username || nameInput.value.trim(),
+    });
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function submitAccountForm(event) {
@@ -1280,12 +1303,12 @@ botMatchButton.addEventListener("click", () => {
   if (name) void runAction("create_bot_match", { name, botCount: 3 });
 });
 rematchButton.addEventListener("click", () => {
-  if (roomState?.roomCode) void runAction("rematch", { roomCode: roomState.roomCode, name: currentProfile?.username || nameInput.value.trim() });
+  void requestRematch(rematchButton, roomState?.roomCode);
 });
 rematchLastButton.addEventListener("click", () => {
   const code = localStorage.getItem("mazo.rematchCode");
   if (!code) return;
-  void runAction("rematch", { roomCode: code, name: currentProfile?.username || nameInput.value.trim() });
+  void requestRematch(rematchLastButton, code);
 });
 accountButton.addEventListener("click", () => {
   if (!gameScreen.classList.contains("hidden")) {

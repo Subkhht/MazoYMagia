@@ -281,6 +281,9 @@ declare
   v_draw jsonb;
   v_player_index integer;
   v_source_room_code text;
+  v_source_state jsonb;
+  v_source_mode text;
+  v_room_member_ids uuid[];
   v_progress jsonb;
   v_profile record;
 begin
@@ -553,6 +556,7 @@ begin
     if v_state ->> 'status' <> 'finished' then
       raise exception 'Solo puedes pedir revancha al terminar la partida.';
     end if;
+    v_source_mode := v_state ->> 'mode';
 
     v_name := left(regexp_replace(btrim(coalesce(p_action ->> 'name', '')), '[[:space:]]+', ' ', 'g'), 18);
     if v_name = '' then
@@ -596,7 +600,7 @@ begin
       'players', v_players,
       'hostId', v_user_id,
       'status', 'waiting',
-      'mode', 'rematch',
+      'mode', case when v_source_mode = 'bots' then 'bots' else 'rematch' end,
       'rematch', true,
       'sourceRoomCode', v_source_room_code
     );
@@ -608,11 +612,34 @@ begin
       end if;
     end loop;
     update public.game_rooms set state = v_state where code = v_room_code;
-    delete from public.game_rooms where code = v_source_room_code;
+
+    select state into v_source_state
+    from public.game_rooms
+    where code = v_source_room_code
+    for update;
+    v_source_state := v_source_state || jsonb_build_object('rematchRoomCode', v_room_code);
+    select array_agg(user_id) into v_room_member_ids
+    from public.game_room_members
+    where room_code = v_source_room_code;
+    perform private.publish_game_state(
+      v_source_room_code,
+      v_source_state,
+      v_user_id,
+      v_room_member_ids
+    );
+
     return private.publish_game_state(v_room_code, v_state, v_user_id, '{}'::uuid[]);
   end if;
 
   v_result := public.game_action_v020(p_action);
+
+  if v_action_type = 'start_game' then
+    v_room_code := upper(btrim(coalesce(p_action ->> 'roomCode', '')));
+    select state into v_state from public.game_rooms where code = v_room_code;
+    if v_state ->> 'sourceRoomCode' is not null then
+      delete from public.game_rooms where code = v_state ->> 'sourceRoomCode';
+    end if;
+  end if;
 
   if v_action_type in ('play_card', 'complete_hand_exchange', 'draw_card', 'end_turn', 'leave_room') then
     v_room_code := upper(btrim(coalesce(p_action ->> 'roomCode', '')));
