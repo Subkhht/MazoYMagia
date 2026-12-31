@@ -80,8 +80,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.1\.0/);
-    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.1\.0"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /v0\.1\.1/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.1\.1"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
     assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
     assert.match(page, /id="open-account"[^>]*aria-label="Crear cuenta o iniciar sesión"/);
     assert.match(page, /<dialog[^>]*id="rules-dialog"[^>]*aria-labelledby="rules-title"/);
@@ -90,6 +90,13 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /id="account-email" type="email"/);
     assert.match(page, /id="account-password" type="password"/);
     assert.match(page, /id="profile-avatar-file" type="file" accept="image\/png,image\/jpeg,image\/webp"/);
+    assert.match(page, /<b>Escudo<\/b><small>Úsalo como respuesta a Lluvia/);
+    assert.match(page, /<b>Intercambio<\/b><small>Elige a otra persona y cambia una carta/);
+    assert.match(page, /VERSIÓN ACTUAL · 0\.1\.1/);
+    assert.match(page, /<span class="version-badge">v0\.1\.1<\/span>/);
+    assert.match(page, /id="exchange-dialog"[^>]*aria-labelledby="exchange-title"/);
+    assert.match(page, /id="exchange-player-options"/);
+    assert.match(page, /id="exchange-target-cards"/);
     assert.equal(configResponse.headers.get("cache-control"), "no-store");
     const config = await configResponse.text();
     assert.match(config, /https:\/\/demo\.supabase\.co/);
@@ -100,6 +107,10 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(app, /game_action/);
     assert.match(app, /signInWithPassword/);
     assert.match(app, /storage\.from\("avatars"\)/);
+    assert.match(app, /begin_hand_exchange/);
+    assert.match(app, /complete_hand_exchange/);
+    assert.match(app, /exchangeTargetHand/);
+    assert.match(app, /pendingDraw/);
     assert.equal(faviconResponse.headers.get("content-type"), "image/svg+xml");
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
@@ -108,4 +119,23 @@ test("serves the app and exposes only its public Supabase configuration", { time
       await exitPromise;
     }
   }
+});
+
+test("shows the one-way exchange flow and keeps the selected hand private", async () => {
+  const page = await fs.readFile(path.join(root, "public", "index.html"), "utf8");
+  const app = await fs.readFile(path.join(root, "public", "app.js"), "utf8");
+  const migration = await fs.readFile(
+    path.join(root, "supabase", "migrations", "20261231030000_targeted_card_exchange.sql"),
+    "utf8"
+  );
+
+  assert.match(page, /id="exchange-player-options"/);
+  assert.match(page, /id="exchange-target-cards"/);
+  assert.match(app, /begin_hand_exchange/);
+  assert.match(app, /complete_hand_exchange/);
+  assert.match(app, /exchangeWasPending \|\| exchangeSubmitting/);
+  assert.match(migration, /p_state - 'deck' - 'discard' - 'pendingExchange'/);
+  assert.match(migration, /v_pending_exchange ->> 'actorId' = p_user_id::text/);
+  assert.match(migration, /'exchangeTargetHand', v_exchange_target_hand/);
+  assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });

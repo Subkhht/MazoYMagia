@@ -11,6 +11,7 @@ const createRoomButton = document.querySelector("#create-room");
 const joinRoomButton = document.querySelector("#join-room");
 const accountButton = document.querySelector("#open-account");
 const accountDialog = document.querySelector("#account-dialog");
+const exchangeDialog = document.querySelector("#exchange-dialog");
 const accountForm = document.querySelector("#account-form");
 const accountSubmitButton = document.querySelector("#account-submit");
 const accountMessage = document.querySelector("#account-message");
@@ -30,7 +31,15 @@ const colors = {
   violet: { name: "Niebla", symbol: "✦" },
   wild: { name: "Cometa", symbol: "✴" },
 };
-const symbols = { number: (card) => card.value, skip: "⏭", reverse: "↻", drawTwo: "+2", wild: "✴" };
+const symbols = {
+  number: (card) => card.value,
+  skip: "⏭",
+  reverse: "↻",
+  drawTwo: "+2",
+  shield: "🛡",
+  swapHands: "⇄",
+  wild: "✴",
+};
 
 let supabase;
 let playerId;
@@ -47,6 +56,10 @@ let subscribedRoomCode;
 let toastTimer;
 let renderedHandIds = new Set();
 let discardCardId;
+let exchangeCardId;
+let exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+let exchangeSubmitting = false;
+let exchangeWasPending = false;
 
 function showError(message) {
   if (lobbyScreen.classList.contains("hidden")) showToast(message);
@@ -165,6 +178,17 @@ function cardMarkup(card, playable, clickable = false, animate = false) {
   </${tag}>`;
 }
 
+function exchangeChoiceMarkup(card, side, selectedId) {
+  const suit = card.type === "wild" ? "COMODÍN" : colors[card.color]?.name || "Color";
+  const selected = card.id === selectedId;
+  return `<button class="game-card exchange-choice color-${cardColor(card)}${selected ? " selected" : ""}" type="button"
+    data-exchange-side="${side}" data-exchange-card-id="${escapeHtml(card.id)}"
+    aria-label="${escapeHtml(`${card.name}, ${suit}`)}" aria-pressed="${selected}" ${exchangeSubmitting ? "disabled" : ""}>
+    <span class="card-corner">${escapeHtml(suit.toUpperCase())}</span>
+    <span class="card-symbol">${cardSymbol(card)}</span><span class="card-name">${escapeHtml(card.name)}</span>
+  </button>`;
+}
+
 function renderPlayers() {
   const list = document.querySelector("#player-list");
   list.innerHTML = roomState.players.map((player, index) => {
@@ -197,6 +221,9 @@ function renderDiscard() {
 }
 
 function isPlayable(card) {
+  const pendingDraw = Number(roomState.pendingDraw) || 0;
+  if (card.type === "shield") return pendingDraw > 0;
+  if (pendingDraw > 0) return false;
   const topCard = roomState.topCard;
   return card.type === "wild"
     || card.color === roomState.currentColor
@@ -208,18 +235,149 @@ function renderHand() {
   const me = roomState.players.find((player) => player.id === playerId);
   const hand = me?.hand || [];
   const myTurn = roomState.status === "playing" && roomState.currentPlayerId === playerId;
+  const pendingDraw = myTurn ? Number(roomState.pendingDraw) || 0 : 0;
   document.querySelector("#hand-title").textContent = `${hand.length} ${hand.length === 1 ? "carta" : "cartas"}`;
   document.querySelector("#hand-cards").innerHTML = hand.map((card) =>
     cardMarkup(card, myTurn && isPlayable(card), true, !renderedHandIds.has(card.id))
   ).join("");
   renderedHandIds = new Set(hand.map((card) => card.id));
   document.querySelector("#hand-actions").classList.toggle("hidden", roomState.status !== "playing");
-  document.querySelector("#draw-card").disabled = !myTurn || me?.drew;
-  document.querySelector("#draw-card").textContent = me?.drew ? "Ya has robado" : "Robar carta";
+  document.querySelector("#draw-card").disabled = !myTurn || (!pendingDraw && me?.drew);
+  document.querySelector("#draw-card").textContent = pendingDraw
+    ? `Robar ${pendingDraw} cartas y pasar`
+    : me?.drew ? "Ya has robado" : "Robar carta";
   document.querySelector("#end-turn").classList.toggle("hidden", !myTurn || !me?.drew);
   document.querySelector("#hand-cards").querySelectorAll("[data-card-id]").forEach((button) => {
     button.addEventListener("click", () => void playCard(button.dataset.cardId));
   });
+}
+
+function renderExchangeDialog() {
+  const pending = roomState?.pendingExchange?.actorId === playerId ? roomState.pendingExchange : undefined;
+  const closeButton = document.querySelector("#exchange-close");
+  const playerStep = document.querySelector("#exchange-player-step");
+  const cardsStep = document.querySelector("#exchange-cards-step");
+  const ownHand = roomState?.players.find((player) => player.id === playerId)?.hand || [];
+
+  if (pending) {
+    if (exchangeCardId !== pending.cardId) {
+      exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+    }
+    exchangeCardId = pending.cardId;
+    exchangeWasPending = true;
+  } else if (exchangeWasPending) {
+    exchangeWasPending = false;
+    exchangeCardId = undefined;
+    exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+    exchangeSubmitting = false;
+    if (exchangeDialog.open) exchangeDialog.close();
+    return;
+  }
+
+  if (!exchangeCardId) {
+    if (exchangeDialog.open) exchangeDialog.close();
+    return;
+  }
+  if (!pending && (
+    roomState?.status !== "playing"
+    || roomState.currentPlayerId !== playerId
+    || !ownHand.some((card) => card.id === exchangeCardId)
+  )) {
+    exchangeCardId = undefined;
+    exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+    if (exchangeDialog.open) exchangeDialog.close();
+    return;
+  }
+
+  playerStep.classList.toggle("hidden", Boolean(pending));
+  cardsStep.classList.toggle("hidden", !pending);
+  closeButton.classList.toggle("hidden", Boolean(pending) || exchangeSubmitting);
+
+  if (pending) {
+    const target = roomState.players.find((player) => player.id === pending.targetPlayerId);
+    document.querySelector("#exchange-target-instructions").textContent = target
+      ? `Has elegido a ${target.name}. Selecciona una carta de cada mano; no puedes volver a elegir a otra persona.`
+      : "La persona elegida ya no está en la sala.";
+    const targetHand = Array.isArray(roomState.exchangeTargetHand) ? roomState.exchangeTargetHand : [];
+    document.querySelector("#exchange-target-cards").innerHTML = targetHand.map((card) =>
+      exchangeChoiceMarkup(card, "target", exchangeSelection.targetCardId)
+    ).join("");
+    document.querySelector("#exchange-own-cards").innerHTML = ownHand
+      .filter((card) => card.id !== pending.cardId)
+      .map((card) => exchangeChoiceMarkup(card, "own", exchangeSelection.ownCardId))
+      .join("");
+    document.querySelector("#exchange-status").textContent = exchangeSubmitting
+      ? "Aplicando el intercambio…"
+      : "Elige una carta de su mano y una tuya. La carta Intercambio se descarta.";
+    const confirmButton = document.querySelector("#confirm-exchange");
+    confirmButton.disabled = exchangeSubmitting
+      || !exchangeSelection.ownCardId
+      || !exchangeSelection.targetCardId;
+    document.querySelector("#exchange-leave-room").disabled = exchangeSubmitting;
+    document.querySelectorAll("[data-exchange-side]").forEach((button) => {
+      button.addEventListener("click", () => {
+        exchangeSelection = button.dataset.exchangeSide === "own"
+          ? { ...exchangeSelection, ownCardId: button.dataset.exchangeCardId }
+          : { ...exchangeSelection, targetCardId: button.dataset.exchangeCardId };
+        renderExchangeDialog();
+      });
+    });
+  } else {
+    const targets = roomState.players.filter((player) => player.id !== playerId);
+    const options = document.querySelector("#exchange-player-options");
+    options.innerHTML = targets.map((player) => `
+      <button class="exchange-player-option" type="button" data-target-player-id="${escapeHtml(player.id)}" ${exchangeSubmitting ? "disabled" : ""}>
+        <span>${escapeHtml(player.name)}</span><small>${player.cardCount} ${player.cardCount === 1 ? "carta" : "cartas"}</small>
+      </button>
+    `).join("");
+    options.querySelectorAll("[data-target-player-id]").forEach((button) => {
+      button.addEventListener("click", () => void beginHandExchange(button.dataset.targetPlayerId));
+    });
+  }
+
+  if (!exchangeDialog.open) exchangeDialog.showModal();
+}
+
+async function beginHandExchange(targetPlayerId) {
+  if (!exchangeCardId || exchangeSubmitting) return;
+  exchangeSubmitting = true;
+  renderExchangeDialog();
+  await runAction("begin_hand_exchange", {
+    roomCode: activeRoomCode,
+    cardId: exchangeCardId,
+    targetPlayerId,
+  });
+  exchangeSubmitting = false;
+  renderExchangeDialog();
+}
+
+async function completeHandExchange() {
+  const pending = roomState?.pendingExchange;
+  if (
+    !pending
+    || pending.actorId !== playerId
+    || !exchangeSelection.ownCardId
+    || !exchangeSelection.targetCardId
+    || exchangeSubmitting
+  ) return;
+  exchangeSubmitting = true;
+  renderExchangeDialog();
+  await runAction("complete_hand_exchange", {
+    roomCode: activeRoomCode,
+    ownCardId: exchangeSelection.ownCardId,
+    targetCardId: exchangeSelection.targetCardId,
+  });
+  exchangeSubmitting = false;
+  renderExchangeDialog();
+}
+
+async function leaveDuringExchange() {
+  if (exchangeSubmitting) return;
+  exchangeSubmitting = true;
+  renderExchangeDialog();
+  await runAction("leave_room", { roomCode: activeRoomCode });
+  exchangeSubmitting = false;
+  renderExchangeDialog();
 }
 
 function applyState(nextState, isPrivateState = false) {
@@ -238,6 +396,16 @@ function applyState(nextState, isPrivateState = false) {
         player.id === playerId ? { ...player, hand: previousHand } : player
       ),
     };
+    if (
+      previousState?.pendingExchange?.actorId === playerId
+      && nextState.exchangeInProgress
+    ) {
+      nextState = {
+        ...nextState,
+        pendingExchange: previousState.pendingExchange,
+        exchangeTargetHand: previousState.exchangeTargetHand,
+      };
+    }
   }
   roomState = nextState;
   stateHasPrivateHand = isPrivateState || nextState.players.some((player) =>
@@ -278,12 +446,18 @@ function applyState(nextState, isPrivateState = false) {
     const currentPlayer = roomState.players.find((player) => player.id === roomState.currentPlayerId);
     const isMyTurn = roomState.currentPlayerId === playerId;
     banner.classList.toggle("your-turn", isMyTurn);
-    banner.textContent = `${isMyTurn ? "¡Tu turno!" : `Turno de ${currentPlayer?.name || "…"}`} · ${color.name} ${color.symbol}`;
+    banner.textContent = Number(roomState.pendingDraw) > 0
+      ? `¡Lluvia! ${isMyTurn ? "Roba 2 cartas o usa un Escudo" : `${currentPlayer?.name || "La siguiente persona"} debe robar 2 cartas o usar un Escudo`}`
+      : `${isMyTurn ? "¡Tu turno!" : `Turno de ${currentPlayer?.name || "…"}`} · ${color.name} ${color.symbol}`;
   }
   document.querySelector("#table-hint").textContent = waiting
     ? "Las cartas aparecerán en la mesa cuando empiece la partida."
     : playing
-      ? roomState.currentPlayerId === playerId ? "Juega una carta que coincida o roba del mazo." : "La partida está en marcha…"
+      ? Number(roomState.pendingDraw) > 0
+        ? roomState.currentPlayerId === playerId
+          ? "La Lluvia se cancela con un Escudo; si no, roba las dos cartas."
+          : "La siguiente persona debe responder a la Lluvia."
+        : roomState.currentPlayerId === playerId ? "Juega una carta que coincida o roba del mazo." : "La partida está en marcha…"
       : finished
         ? roomState.winnerId === playerId
           ? "¡Victoria! Te has quedado sin cartas. Crea otra sala para la revancha."
@@ -291,6 +465,7 @@ function applyState(nextState, isPrivateState = false) {
         : "";
   if (!waiting) renderDiscard();
   renderHand();
+  renderExchangeDialog();
   announceGameTransition(previousState, roomState);
 }
 
@@ -299,6 +474,7 @@ function announceGameTransition(previousState, nextState) {
   const changedTurn = previousState?.status === "playing"
     && nextState.status === "playing"
     && previousState.currentPlayerId !== nextState.currentPlayerId;
+  const topCardChanged = nextState.topCard?.id !== previousState?.topCard?.id;
 
   if (nextState.status === "finished" && previousState?.status !== "finished") {
     const won = nextState.winnerId === playerId;
@@ -312,16 +488,45 @@ function announceGameTransition(previousState, nextState) {
     return;
   }
 
+  if (topCardChanged && nextState.topCard?.type === "shield" && Number(previousState?.pendingDraw) > 0) {
+    const usedByMe = previousState.currentPlayerId === playerId;
+    showToast(
+      usedByMe ? "¡Escudo! Has cancelado la Lluvia y conservas tu turno." : "¡Escudo! La Lluvia ha sido cancelada.",
+      "turn"
+    );
+    return;
+  }
+
+  if (topCardChanged && nextState.topCard?.type === "swapHands") {
+    showToast("¡Intercambio! Las manos de los jugadores han cambiado.", "turn");
+    return;
+  }
+
+  if (Number(previousState?.pendingDraw) > 0 && Number(nextState.pendingDraw) === 0 && changedTurn) {
+    const penalizedPlayer = previousState.players.find((player) => player.id === previousState.currentPlayerId);
+    const nextPlayer = nextState.players.find((player) => player.id === nextState.currentPlayerId);
+    showToast(
+      previousState.currentPlayerId === playerId
+        ? `Has robado 2 cartas por la Lluvia. Turno de ${nextPlayer?.name || "la siguiente persona"}.`
+        : `${penalizedPlayer?.name || "La siguiente persona"} ha robado 2 cartas por la Lluvia.`,
+      "turn"
+    );
+    return;
+  }
+
   if (!started && !changedTurn) return;
 
   const currentPlayer = nextState.players.find((player) => player.id === nextState.currentPlayerId);
   const isMyTurn = nextState.currentPlayerId === playerId;
+  const pendingDraw = Number(nextState.pendingDraw) || 0;
   const message = started
-    ? previousState?.status === "waiting"
-      ? isMyTurn ? "¡Empieza la partida! Es tu turno: juega o roba una carta." : `¡Empieza la partida! Turno de ${currentPlayer?.name || "la siguiente persona"}.`
-      : isMyTurn ? "Partida recuperada. Es tu turno: juega o roba una carta." : `Partida recuperada. Turno de ${currentPlayer?.name || "la siguiente persona"}.`
+    ? pendingDraw > 0
+      ? isMyTurn ? "¡Lluvia! Roba 2 cartas o usa un Escudo." : `¡Lluvia! Turno de ${currentPlayer?.name || "la siguiente persona"}.`
+      : previousState?.status === "waiting"
+        ? isMyTurn ? "¡Empieza la partida! Es tu turno: juega o roba una carta." : `¡Empieza la partida! Turno de ${currentPlayer?.name || "la siguiente persona"}.`
+        : isMyTurn ? "Partida recuperada. Es tu turno: juega o roba una carta." : `Partida recuperada. Turno de ${currentPlayer?.name || "la siguiente persona"}.`
     : isMyTurn
-      ? "¡Es tu turno! Juega una carta o roba del mazo."
+      ? pendingDraw > 0 ? "¡Lluvia! Roba 2 cartas o usa un Escudo." : "¡Es tu turno! Juega una carta o roba del mazo."
       : `Turno de ${currentPlayer?.name || "la siguiente persona"}.`;
   showToast(message, "turn");
 
@@ -406,6 +611,11 @@ async function runAction(type, details = {}) {
       stateHasPrivateHand = false;
       renderedHandIds = new Set();
       discardCardId = undefined;
+      exchangeCardId = undefined;
+      exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+      exchangeSubmitting = false;
+      exchangeWasPending = false;
+      if (exchangeDialog.open) exchangeDialog.close();
       gameScreen.classList.remove("game-winner", "game-loser");
       localStorage.removeItem("mazo.roomCode");
       gameScreen.classList.add("hidden");
@@ -450,8 +660,19 @@ function joinRoom() {
 }
 
 async function playCard(cardId) {
-  const card = roomState?.players.find((player) => player.id === playerId)?.hand.find((item) => item.id === cardId);
+  const hand = roomState?.players.find((player) => player.id === playerId)?.hand || [];
+  const card = hand.find((item) => item.id === cardId);
   if (!card) return;
+  if (card.type === "swapHands") {
+    if (hand.length === 1) {
+      await runAction("begin_hand_exchange", { roomCode: activeRoomCode, cardId });
+      return;
+    }
+    exchangeCardId = cardId;
+    exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+    renderExchangeDialog();
+    return;
+  }
   if (card.type === "wild") {
     const selected = window.prompt("¿Qué color quieres? Escribe Brasa, Marea, Chispa o Niebla:", "Brasa");
     const color = Object.entries(colors).find(([, data]) => data.name.toLowerCase() === selected?.trim().toLowerCase())?.[0];
@@ -722,6 +943,18 @@ profileAvatarInput.addEventListener("change", () => {
   renderProfileAvatarPreview(profileAvatarInput.files?.[0]);
 });
 document.querySelector("#account-signout").addEventListener("click", () => void signOutToGuest());
+exchangeDialog.addEventListener("cancel", (event) => {
+  if (exchangeWasPending || exchangeSubmitting) event.preventDefault();
+});
+exchangeDialog.addEventListener("close", () => {
+  if (!exchangeWasPending && !exchangeSubmitting) {
+    exchangeCardId = undefined;
+    exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
+  }
+});
+document.querySelector("#exchange-close").addEventListener("click", () => exchangeDialog.close());
+document.querySelector("#confirm-exchange").addEventListener("click", () => void completeHandExchange());
+document.querySelector("#exchange-leave-room").addEventListener("click", () => void leaveDuringExchange());
 document.querySelector("#open-rules").addEventListener("click", () => {
   document.querySelector("#rules-dialog").showModal();
 });

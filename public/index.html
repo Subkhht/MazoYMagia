@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101322">
     <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
-    <meta name="application-version" content="0.1.0">
+    <meta name="application-version" content="0.1.1">
     <title>Mazo y Magia — una partida entre amigos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./style.css">
@@ -18,7 +18,7 @@
             <span class="brand-mark" aria-hidden="true">✦</span>
             <span>mazo <i>y</i> magia</span>
           </a>
-          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.1.0" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.1.0</button>
+          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.1.1" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.1.1</button>
         </div>
         <div class="topbar-actions">
           <button class="secondary-button topbar-button" id="open-account" type="button" aria-label="Crear cuenta o iniciar sesión">Cuenta</button>
@@ -66,8 +66,10 @@
           <div class="special-list">
             <div class="special-item"><span class="special-icon special-coral">⏭</span><span><b>Turbina</b><small>Salta el turno de la siguiente persona.</small></span></div>
             <div class="special-item"><span class="special-icon special-teal">↻</span><span><b>Portal</b><small>Cambia el sentido de la partida.</small></span></div>
-            <div class="special-item"><span class="special-icon special-gold">+2</span><span><b>Lluvia</b><small>La siguiente persona roba dos cartas y pierde el turno.</small></span></div>
+            <div class="special-item"><span class="special-icon special-gold">+2</span><span><b>Lluvia</b><small>La siguiente persona roba dos cartas y pierde el turno, salvo que la cancele con un Escudo.</small></span></div>
             <div class="special-item"><span class="special-icon special-violet">✴</span><span><b>Cometa</b><small>Comodín: elige el color que debe jugarse.</small></span></div>
+            <div class="special-item"><span class="special-icon special-teal">🛡</span><span><b>Escudo</b><small>Úsalo como respuesta a Lluvia: cancela las dos cartas y conserva tu turno normal.</small></span></div>
+            <div class="special-item"><span class="special-icon special-coral">⇄</span><span><b>Intercambio</b><small>Elige a otra persona y cambia una carta de tu mano por una suya. Solo verás su mano; si es tu última carta, ganas directamente.</small></span></div>
           </div>
         </div>
       </dialog>
@@ -75,11 +77,22 @@
       <dialog class="info-dialog changelog-dialog" id="changelog-dialog" aria-labelledby="changelog-title">
         <div class="dialog-heading">
           <div class="changelog-heading">
-            <span class="eyebrow">VERSIÓN ACTUAL · 0.1.0</span>
+            <span class="eyebrow">VERSIÓN ACTUAL · 0.1.1</span>
             <h2 id="changelog-title">Historial de cambios</h2>
           </div>
           <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
         </div>
+        <article class="changelog-entry">
+          <span class="version-badge">v0.1.1</span>
+          <div>
+            <h3>Nuevas cartas y un Intercambio más estratégico</h3>
+            <ul>
+              <li>Escudo cancela la penalización de Lluvia y conserva tu turno normal.</li>
+              <li>Intercambio te permite elegir una carta de tu mano y otra de la persona que elijas.</li>
+              <li>Solo se revela la mano del objetivo; una vez elegido, no puedes cambiar de jugador.</li>
+            </ul>
+          </div>
+        </article>
         <article class="changelog-entry">
           <span class="version-badge">v0.1.0</span>
           <div>
@@ -161,6 +174,36 @@
         </section>
         <p class="account-message" id="account-message" role="status" aria-live="polite"></p>
         <p class="account-error" id="account-error" role="alert"></p>
+      </dialog>
+
+      <dialog class="info-dialog exchange-dialog" id="exchange-dialog" aria-labelledby="exchange-title">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">CARTA ESPECIAL</span>
+            <h2 id="exchange-title">Intercambio</h2>
+          </div>
+          <button class="dialog-close" id="exchange-close" type="button" aria-label="Cerrar selección de jugador">×</button>
+        </div>
+        <section id="exchange-player-step">
+          <p class="exchange-instructions">Elige a una persona. Después verás solo su mano y no podrás cambiar de objetivo.</p>
+          <div class="exchange-player-options" id="exchange-player-options"></div>
+        </section>
+        <section class="hidden" id="exchange-cards-step">
+          <p class="exchange-instructions" id="exchange-target-instructions"></p>
+          <div class="exchange-hands">
+            <section class="exchange-hand">
+              <h3>Su mano</h3>
+              <div class="exchange-hand-cards" id="exchange-target-cards"></div>
+            </section>
+            <section class="exchange-hand">
+              <h3>Tu mano</h3>
+              <div class="exchange-hand-cards" id="exchange-own-cards"></div>
+            </section>
+          </div>
+          <p class="exchange-status" id="exchange-status" role="status" aria-live="polite"></p>
+          <button class="primary-button" id="confirm-exchange" type="button" disabled>Confirmar intercambio</button>
+          <button class="text-button exchange-leave" id="exchange-leave-room" type="button">Abandonar la sala</button>
+        </section>
       </dialog>
 
       <section class="lobby-screen" id="lobby-screen">
