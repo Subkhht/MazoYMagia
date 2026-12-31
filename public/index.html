@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101322">
+    <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
+    <meta name="application-version" content="0.0.1">
+    <title>Mazo y Magia — una partida entre amigos</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Mazo y Magia, inicio">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>mazo <i>y</i> magia</span>
+        </a>
+        <div class="connection"><span class="connection-dot"></span><span id="connection-label">Conectando…</span></div>
+      </header>
+
+      <section class="lobby-screen" id="lobby-screen">
+        <div class="intro">
+          <span class="eyebrow">UN JUEGO DE CARTAS PARA 2–50 PERSONAS</span>
+          <h1>La magia está<br>en <span>tu mano.</span></h1>
+          <p>Combina colores y criaturas, juega tus cartas antes que nadie y que la suerte te acompañe.</p>
+          <div class="sample-cards" aria-hidden="true">
+            <div class="sample-card sample-card-coral"><span>✹</span><small>BRASA</small><b>7</b></div>
+            <div class="sample-card sample-card-teal"><span>☾</span><small>MAREA</small><b>4</b></div>
+            <div class="sample-card sample-card-violet"><span>✦</span><small>COMETA</small><b>↗</b></div>
+          </div>
+        </div>
+        <div class="lobby-card">
+          <div class="lobby-tabs"><span class="tab-active">Jugar ahora</span><span>Sin descargas</span></div>
+          <label for="player-name">Tu nombre</label>
+          <input id="player-name" maxlength="18" autocomplete="nickname" placeholder="¿Cómo te llamas?">
+          <button class="primary-button" id="create-room">Crear una sala <span>↗</span></button>
+          <div class="divider"><span>o entra en una partida</span></div>
+          <label for="room-code">Código de sala</label>
+          <div class="join-row">
+            <input id="room-code" maxlength="5" autocomplete="off" placeholder="ABCDE">
+            <button class="secondary-button" id="join-room">Unirme</button>
+          </div>
+          <p class="form-hint">Comparte el código con tus amigos para que se unan.</p>
+          <p class="error-message" id="lobby-error" role="alert"></p>
+        </div>
+      </section>
+
+      <section class="rules-section" id="rules-section" aria-labelledby="rules-title">
+        <div class="rules-heading">
+          <span class="eyebrow">FÁCIL DE APRENDER, DIFÍCIL DE SOLTAR</span>
+          <h2 id="rules-title">¿Cómo se juega?</h2>
+          <p>Una partida rápida, un poco de estrategia y la suerte de tu lado.</p>
+        </div>
+        <div class="rules-grid">
+          <article class="rule-card">
+            <span class="rule-number">01</span>
+            <h3>Reparte y prepara</h3>
+            <p>De 2 a 50 personas. Cada una recibe cinco cartas; en la mesa queda una carta inicial.</p>
+          </article>
+          <article class="rule-card">
+            <span class="rule-number">02</span>
+            <h3>Combina para jugar</h3>
+            <p>En tu turno, juega una carta del mismo color o del mismo número o símbolo que la de la mesa.</p>
+          </article>
+          <article class="rule-card">
+            <span class="rule-number">03</span>
+            <h3>¿No tienes jugada?</h3>
+            <p>Roba una carta. Si puedes jugarla, adelante; si no, pasa el turno.</p>
+          </article>
+          <article class="rule-card rule-card-goal">
+            <span class="rule-number">04</span>
+            <h3>¡Quédate sin cartas!</h3>
+            <p>La primera persona que juegue todas sus cartas gana la partida. ¡Así de sencillo!</p>
+          </article>
+        </div>
+        <div class="special-cards">
+          <div class="special-heading">
+            <span class="eyebrow">CARTAS CON TRUCO</span>
+            <p>Úsalas en el momento justo para cambiar el rumbo.</p>
+          </div>
+          <div class="special-list">
+            <div class="special-item"><span class="special-icon special-coral">⏭</span><span><b>Turbina</b><small>Salta el turno de la siguiente persona.</small></span></div>
+            <div class="special-item"><span class="special-icon special-teal">↻</span><span><b>Portal</b><small>Cambia el sentido de la partida.</small></span></div>
+            <div class="special-item"><span class="special-icon special-gold">+2</span><span><b>Lluvia</b><small>La siguiente persona roba dos cartas y pierde el turno.</small></span></div>
+            <div class="special-item"><span class="special-icon special-violet">✴</span><span><b>Cometa</b><small>Comodín: elige el color que debe jugarse.</small></span></div>
+          </div>
+        </div>
+        <section class="changelog-section" id="changelog" aria-labelledby="changelog-title">
+          <div class="changelog-heading">
+            <span class="eyebrow">VERSIÓN ACTUAL · 0.0.1</span>
+            <h2 id="changelog-title">Historial de cambios</h2>
+          </div>
+          <article class="changelog-entry">
+            <span class="version-badge">v0.0.1</span>
+            <div>
+              <h3>Primera versión jugable</h3>
+              <ul>
+                <li>Salas multijugador para 2–50 personas.</li>
+                <li>Partidas sincronizadas con Supabase y manos privadas.</li>
+                <li>Cartas especiales, reglas y turnos en tiempo real.</li>
+              </ul>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section class="game-screen hidden" id="game-screen">
+        <div class="game-heading">
+          <div>
+            <span class="eyebrow">SALA <span id="room-code-label"></span></span>
+            <h2 id="game-title">Esperando a tu equipo</h2>
+          </div>
+          <div class="game-header-actions">
+            <button class="secondary-button leave-button" id="leave-room">Salir</button>
+            <button class="copy-button" id="copy-code">Copiar código</button>
+          </div>
+        </div>
+
+        <div class="game-layout">
+          <aside class="player-panel">
+            <div class="panel-heading"><span>JUGADORES</span><span id="player-total">0/50</span></div>
+            <ol class="player-list" id="player-list"></ol>
+            <div class="room-actions hidden" id="waiting-actions">
+              <p id="waiting-note">Comparte el código y espera a tus amigos.</p>
+              <button class="primary-button" id="start-game">Empezar partida <span>↗</span></button>
+            </div>
+          </aside>
+          <section class="table-area" aria-label="Mesa de juego">
+            <div class="turn-banner hidden" id="turn-banner"></div>
+            <div class="table-center">
+              <div class="draw-pile" aria-label="Mazo para robar">
+                <span>✦</span><small>MAZO</small>
+              </div>
+              <div class="discard-card" id="discard-card"></div>
+              <div class="direction-mark" id="direction-mark" aria-label="Sentido de juego">↻</div>
+            </div>
+            <div class="table-hint" id="table-hint">Tu grupo aparecerá aquí cuando se una.</div>
+          </section>
+        </div>
+
+        <section class="hand-section">
+          <div class="hand-heading"><div><span class="eyebrow">TU MANO</span><h3 id="hand-title">Tus cartas</h3></div>
+            <div class="hand-actions hidden" id="hand-actions">
+              <button class="secondary-button" id="draw-card">Robar carta</button>
+              <button class="text-button hidden" id="end-turn">Pasar turno</button>
+            </div>
+          </div>
+          <div class="hand-cards" id="hand-cards"></div>
+        </section>
+      </section>
+      <footer>Hecho para echar una partida, no para discutir las reglas. ✨</footer>
+    </main>
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <script src="./config.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

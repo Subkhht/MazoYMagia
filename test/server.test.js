@@ -1,0 +1,99 @@
+const assert = require("node:assert/strict");
+const { spawn, spawnSync } = require("node:child_process");
+const fs = require("node:fs/promises");
+const net = require("node:net");
+const path = require("node:path");
+const { once } = require("node:events");
+const test = require("node:test");
+
+const root = path.join(__dirname, "..");
+const serverPath = path.join(__dirname, "..", "server.js");
+const buildPath = path.join(root, "scripts", "build.js");
+
+test("builds static GitHub Pages assets with its public Supabase config", { timeout: 10000 }, async () => {
+  const build = spawnSync(process.execPath, [buildPath], {
+    cwd: root,
+    env: {
+      ...process.env,
+      SUPABASE_URL: "https://demo.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
+    },
+    encoding: "utf8",
+  });
+
+  assert.equal(build.status, 0, build.stderr);
+  const config = await fs.readFile(path.join(root, "dist", "config.js"), "utf8");
+  assert.equal(config, 'window.MAZO_CONFIG = Object.freeze({"supabaseUrl":"https://demo.supabase.co","publishableKey":"sb_publishable_example"});');
+  assert.equal(await fs.readFile(path.join(root, "dist", ".nojekyll"), "utf8"), "");
+  assert.match(await fs.readFile(path.join(root, "dist", "favicon.svg"), "utf8"), /<svg/);
+});
+
+async function findFreePort() {
+  const server = net.createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function waitForServer(child, port) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (child.exitCode !== null) throw new Error("The web server exited before becoming ready.");
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/healthz`);
+      if (response.ok) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("The web server did not become ready.");
+}
+
+test("serves the app and exposes only its public Supabase configuration", { timeout: 10000 }, async () => {
+  const port = await findFreePort();
+  const child = spawn(process.execPath, [serverPath], {
+    env: {
+      ...process.env,
+      PORT: String(port),
+      SUPABASE_URL: "https://demo.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
+    },
+    stdio: "ignore",
+  });
+
+  try {
+    await waitForServer(child, port);
+
+    const [healthResponse, pageResponse, configResponse, appResponse, faviconResponse] = await Promise.all([
+      fetch(`http://127.0.0.1:${port}/healthz`),
+      fetch(`http://127.0.0.1:${port}/`),
+      fetch(`http://127.0.0.1:${port}/config.js`),
+      fetch(`http://127.0.0.1:${port}/app.js`),
+      fetch(`http://127.0.0.1:${port}/favicon.svg`),
+    ]);
+
+    assert.deepEqual(await healthResponse.json(), { status: "ok" });
+    assert.equal(pageResponse.status, 200);
+    const page = await pageResponse.text();
+    assert.match(page, /type="module" src="\.\/app\.js"/);
+    assert.match(page, /src="\.\/config\.js"/);
+    assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
+    assert.match(page, /href="\.\/style\.css"/);
+    assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
+    assert.match(page, /v0\.0\.1/);
+    assert.equal(configResponse.headers.get("cache-control"), "no-store");
+    const config = await configResponse.text();
+    assert.match(config, /https:\/\/demo\.supabase\.co/);
+    assert.match(config, /sb_publishable_example/);
+    assert.doesNotMatch(config, /service_role|sb_secret/);
+    assert.equal(appResponse.status, 200);
+    assert.match(await appResponse.text(), /game_action/);
+    assert.equal(faviconResponse.headers.get("content-type"), "image/svg+xml");
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const exitPromise = once(child, "exit");
+      child.kill("SIGTERM");
+      await exitPromise;
+    }
+  }
+});
