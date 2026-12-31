@@ -132,14 +132,23 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
     path.join(root, "supabase", "migrations", "20261231030000_targeted_card_exchange.sql"),
     "utf8"
   );
+  const fixMigration = await fs.readFile(
+    path.join(root, "supabase", "migrations", "20261231040000_fix_hand_exchange_confirmation.sql"),
+    "utf8"
+  );
 
   assert.match(page, /id="exchange-player-options"/);
   assert.match(page, /id="exchange-target-cards"/);
+  assert.match(page, /id="exchange-player-status"/);
+  assert.doesNotMatch(page, /exchange-leave-room|Abandonar la sala/);
   assert.match(app, /begin_hand_exchange/);
   assert.match(app, /complete_hand_exchange/);
+  assert.match(app, /result\.ok \? "" : result\.error/);
   assert.match(app, /exchangeWasPending \|\| exchangeSubmitting/);
   assert.match(migration, /p_state - 'deck' - 'discard' - 'pendingExchange'/);
   assert.match(migration, /v_pending_exchange ->> 'actorId' = p_user_id::text/);
   assert.match(migration, /'exchangeTargetHand', v_exchange_target_hand/);
+  assert.match(fixMigration, /if v_action_type is distinct from 'complete_hand_exchange' then/);
+  assert.match(fixMigration, /game_action_pending_exchange/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });

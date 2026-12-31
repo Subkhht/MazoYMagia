@@ -81,7 +81,7 @@ button { cursor: pointer; }
 .exchange-choice:disabled { cursor: wait; opacity: .7; }
 .exchange-status { min-height: 18px; margin: 12px 0 0; color: var(--muted); font-size: 11px; }
 .exchange-dialog #confirm-exchange { max-width: 280px; margin: 12px auto 0; }
-.exchange-leave { display: block; margin: 14px auto 0; }
+.exchange-status.exchange-error { color: var(--coral); }
 .lobby-screen { min-height: 620px; display: grid; grid-template-columns: 1fr 420px; align-items: center; gap: 9%; padding: 48px 4% 58px; }
 .eyebrow { color: var(--teal); font-size: 10px; font-weight: 700; letter-spacing: 1.7px; }
 .intro h1 { margin: 17px 0; font: 800 clamp(48px, 6vw, 74px)/1.04 "Manrope", sans-serif; letter-spacing: -4px; }

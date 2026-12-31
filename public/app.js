@@ -60,6 +60,7 @@ let exchangeCardId;
 let exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
 let exchangeSubmitting = false;
 let exchangeWasPending = false;
+let exchangeError = "";
 
 function showError(message) {
   if (lobbyScreen.classList.contains("hidden")) showToast(message);
@@ -273,6 +274,7 @@ function renderExchangeDialog() {
     exchangeCardId = undefined;
     exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
     exchangeSubmitting = false;
+    exchangeError = "";
     if (exchangeDialog.open) exchangeDialog.close();
     return;
   }
@@ -295,6 +297,9 @@ function renderExchangeDialog() {
   playerStep.classList.toggle("hidden", Boolean(pending));
   cardsStep.classList.toggle("hidden", !pending);
   closeButton.classList.toggle("hidden", Boolean(pending) || exchangeSubmitting);
+  const playerStatus = document.querySelector("#exchange-player-status");
+  playerStatus.textContent = pending ? "" : exchangeSubmitting ? "Cargando la mano elegida…" : exchangeError;
+  playerStatus.classList.toggle("exchange-error", Boolean(exchangeError) && !pending);
 
   if (pending) {
     const target = roomState.players.find((player) => player.id === pending.targetPlayerId);
@@ -309,19 +314,21 @@ function renderExchangeDialog() {
       .filter((card) => card.id !== pending.cardId)
       .map((card) => exchangeChoiceMarkup(card, "own", exchangeSelection.ownCardId))
       .join("");
-    document.querySelector("#exchange-status").textContent = exchangeSubmitting
+    const status = document.querySelector("#exchange-status");
+    status.textContent = exchangeError || (exchangeSubmitting
       ? "Aplicando el intercambio…"
-      : "Elige una carta de su mano y una tuya. La carta Intercambio se descarta.";
+      : "Elige una carta de su mano y una tuya. La carta Intercambio se descarta.");
+    status.classList.toggle("exchange-error", Boolean(exchangeError));
     const confirmButton = document.querySelector("#confirm-exchange");
     confirmButton.disabled = exchangeSubmitting
       || !exchangeSelection.ownCardId
       || !exchangeSelection.targetCardId;
-    document.querySelector("#exchange-leave-room").disabled = exchangeSubmitting;
     document.querySelectorAll("[data-exchange-side]").forEach((button) => {
       button.addEventListener("click", () => {
         exchangeSelection = button.dataset.exchangeSide === "own"
           ? { ...exchangeSelection, ownCardId: button.dataset.exchangeCardId }
           : { ...exchangeSelection, targetCardId: button.dataset.exchangeCardId };
+        exchangeError = "";
         renderExchangeDialog();
       });
     });
@@ -344,13 +351,15 @@ function renderExchangeDialog() {
 async function beginHandExchange(targetPlayerId) {
   if (!exchangeCardId || exchangeSubmitting) return;
   exchangeSubmitting = true;
+  exchangeError = "";
   renderExchangeDialog();
-  await runAction("begin_hand_exchange", {
+  const result = await runAction("begin_hand_exchange", {
     roomCode: activeRoomCode,
     cardId: exchangeCardId,
     targetPlayerId,
   });
   exchangeSubmitting = false;
+  exchangeError = result.ok ? "" : result.error;
   renderExchangeDialog();
 }
 
@@ -364,22 +373,15 @@ async function completeHandExchange() {
     || exchangeSubmitting
   ) return;
   exchangeSubmitting = true;
+  exchangeError = "";
   renderExchangeDialog();
-  await runAction("complete_hand_exchange", {
+  const result = await runAction("complete_hand_exchange", {
     roomCode: activeRoomCode,
     ownCardId: exchangeSelection.ownCardId,
     targetCardId: exchangeSelection.targetCardId,
   });
   exchangeSubmitting = false;
-  renderExchangeDialog();
-}
-
-async function leaveDuringExchange() {
-  if (exchangeSubmitting) return;
-  exchangeSubmitting = true;
-  renderExchangeDialog();
-  await runAction("leave_room", { roomCode: activeRoomCode });
-  exchangeSubmitting = false;
+  exchangeError = result.ok ? "" : result.error;
   renderExchangeDialog();
 }
 
@@ -617,6 +619,7 @@ async function runAction(type, details = {}) {
       exchangeCardId = undefined;
       exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
       exchangeSubmitting = false;
+      exchangeError = "";
       exchangeWasPending = false;
       if (exchangeDialog.open) exchangeDialog.close();
       gameScreen.classList.remove("game-winner", "game-loser");
@@ -624,14 +627,17 @@ async function runAction(type, details = {}) {
       gameScreen.classList.add("hidden");
       lobbyScreen.classList.remove("hidden");
       lobbyError.textContent = "";
-      return;
+      return { ok: true };
     }
     if (result?.roomCode) {
       applyState(result, true);
       await subscribeToRoom(result.roomCode);
     }
+    return { ok: true };
   } catch (error) {
-    showError(error.message || "No se pudo completar esa acción.");
+    const message = error.message || "No se pudo completar esa acción.";
+    showError(message);
+    return { ok: false, error: message };
   }
 }
 
@@ -957,7 +963,6 @@ exchangeDialog.addEventListener("close", () => {
 });
 document.querySelector("#exchange-close").addEventListener("click", () => exchangeDialog.close());
 document.querySelector("#confirm-exchange").addEventListener("click", () => void completeHandExchange());
-document.querySelector("#exchange-leave-room").addEventListener("click", () => void leaveDuringExchange());
 document.querySelector("#open-rules").addEventListener("click", () => {
   document.querySelector("#rules-dialog").showModal();
 });
