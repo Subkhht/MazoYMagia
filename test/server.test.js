@@ -11,6 +11,8 @@ const serverPath = path.join(__dirname, "..", "server.js");
 const buildPath = path.join(root, "scripts", "build.js");
 
 test("builds static GitHub Pages assets with its public Supabase config", { timeout: 10000 }, async () => {
+  const packageData = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+  assert.equal(packageData.version, "0.2.0");
   const build = spawnSync(process.execPath, [buildPath], {
     cwd: root,
     env: {
@@ -26,6 +28,20 @@ test("builds static GitHub Pages assets with its public Supabase config", { time
   assert.equal(config, 'window.MAZO_CONFIG = Object.freeze({"supabaseUrl":"https://demo.supabase.co","publishableKey":"sb_publishable_example"});');
   assert.equal(await fs.readFile(path.join(root, "dist", ".nojekyll"), "utf8"), "");
   assert.match(await fs.readFile(path.join(root, "dist", "favicon.svg"), "utf8"), /<svg/);
+  const spriteDirectory = path.join(root, "dist", "Sprites");
+  const suits = ["brasa", "marea", "chispa", "niebla"];
+  const numbers = ["semilla", "brote", "duende", "hongo", "farol", "golem", "dragon", "fenix"];
+  const specials = ["turbina", "portal", "lluvia", "escudo", "intercambio"];
+  const expectedSprites = [
+    ...suits.flatMap((suit) => [
+      ...numbers.map((name, value) => `${suit}-${value}-${name}.svg`),
+      ...specials.map((name) => `${suit}-${name}.svg`),
+    ]),
+    "comodin-cometa.svg",
+    "reverso.svg",
+  ];
+  assert.deepEqual((await fs.readdir(spriteDirectory)).sort(), expectedSprites.sort());
+  await Promise.all(expectedSprites.map((sprite) => fs.access(path.join(spriteDirectory, sprite))));
 });
 
 async function findFreePort() {
@@ -64,12 +80,13 @@ test("serves the app and exposes only its public Supabase configuration", { time
   try {
     await waitForServer(child, port);
 
-    const [healthResponse, pageResponse, configResponse, appResponse, faviconResponse] = await Promise.all([
+    const [healthResponse, pageResponse, configResponse, appResponse, faviconResponse, spriteResponse] = await Promise.all([
       fetch(`http://127.0.0.1:${port}/healthz`),
       fetch(`http://127.0.0.1:${port}/`),
       fetch(`http://127.0.0.1:${port}/config.js`),
       fetch(`http://127.0.0.1:${port}/app.js`),
       fetch(`http://127.0.0.1:${port}/favicon.svg`),
+      fetch(`http://127.0.0.1:${port}/Sprites/brasa-0-semilla.svg`),
     ]);
 
     assert.deepEqual(await healthResponse.json(), { status: "ok" });
@@ -80,10 +97,15 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.1\.2/);
-    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.1\.2"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /v0\.2\.0/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.2\.0"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
     assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
     assert.match(page, /id="open-account"[^>]*aria-label="Crear cuenta o iniciar sesión"/);
+    assert.match(page, /<details class="audio-menu" id="audio-settings">/);
+    assert.match(page, /id="music-enabled" type="checkbox" checked/);
+    assert.match(page, /id="sound-effects-enabled" type="checkbox" checked/);
+    assert.match(page, /id="audio-volume" type="range"/);
+    assert.match(page, /src="\.\/Sprites\/brasa-7-fenix\.svg"/);
     assert.match(page, /<dialog[^>]*id="rules-dialog"[^>]*aria-labelledby="rules-title"/);
     assert.match(page, /<dialog[^>]*id="changelog-dialog"[^>]*aria-labelledby="changelog-title"/);
     assert.match(page, /<dialog[^>]*id="account-dialog"[^>]*aria-labelledby="account-title"/);
@@ -92,8 +114,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /id="profile-avatar-file" type="file" accept="image\/png,image\/jpeg,image\/webp"/);
     assert.match(page, /<b>Escudo<\/b><small>Úsalo como respuesta a Lluvia/);
     assert.match(page, /<b>Intercambio<\/b><small>Elige a otra persona y cambia una carta/);
-    assert.match(page, /NOVEDADES · VERSIÓN 0\.1\.2/);
-    assert.match(page, /<span class="version-badge">v0\.1\.2<\/span>/);
+    assert.match(page, /NOVEDADES · VERSIÓN 0\.2\.0/);
+    assert.match(page, /<span class="version-badge">v0\.2\.0<\/span>/);
     assert.match(page, /class="changelog-entry changelog-current"/);
     assert.match(page, /<details class="changelog-entry changelog-archive"/);
     assert.match(page, /id="exchange-dialog"[^>]*aria-labelledby="exchange-title"/);
@@ -115,11 +137,22 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(app, /begin_hand_exchange/);
     assert.match(app, /complete_hand_exchange/);
     assert.match(app, /exchangeTargetHand/);
-    assert.match(appSource, /shield:\s*"🛡"/);
-    assert.match(appSource, /type === "escudo" \? symbols\.shield/);
-    assert.match(appSource, /if \(symbol === undefined\) return card\?\.name \|\| "✦"/);
+    assert.match(appSource, /function cardSprite\(card\)/);
+    assert.match(appSource, /comodin-cometa\.svg/);
+    assert.match(appSource, /cardSprite\(card\)/);
+    assert.match(appSource, /function scheduleAmbientChord\(\)/);
+    assert.match(appSource, /new window\.AudioContext\(\)/);
+    assert.match(appSource, /playSound\("draw"\)/);
+    assert.ok(
+      appSource.indexOf('musicToggle.addEventListener("change"')
+        > appSource.indexOf('roomInput.addEventListener("keydown"'),
+      "Audio controls must be registered during app startup."
+    );
     assert.match(app, /pendingDraw/);
     assert.equal(faviconResponse.headers.get("content-type"), "image/svg+xml");
+    assert.equal(spriteResponse.status, 200);
+    assert.equal(spriteResponse.headers.get("content-type"), "image/svg+xml");
+    assert.match(await spriteResponse.text(), /<svg/);
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       const exitPromise = once(child, "exit");

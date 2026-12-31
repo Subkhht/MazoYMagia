@@ -24,6 +24,11 @@ const profileForm = document.querySelector("#profile-form");
 const profileUsernameInput = document.querySelector("#profile-username");
 const profileAvatarInput = document.querySelector("#profile-avatar-file");
 const profileSaveButton = document.querySelector("#save-profile");
+const musicToggle = document.querySelector("#music-enabled");
+const soundEffectsToggle = document.querySelector("#sound-effects-enabled");
+const audioVolume = document.querySelector("#audio-volume");
+const audioVolumeValue = document.querySelector("#audio-volume-value");
+const audioHint = document.querySelector("#audio-hint");
 const colors = {
   coral: { name: "Brasa", symbol: "✹" },
   teal: { name: "Marea", symbol: "☾" },
@@ -31,14 +36,19 @@ const colors = {
   violet: { name: "Niebla", symbol: "✦" },
   wild: { name: "Cometa", symbol: "✴" },
 };
-const symbols = {
-  number: (card) => card.value,
-  skip: "⏭",
-  reverse: "↻",
-  drawTwo: "+2",
-  shield: "🛡",
-  swapHands: "⇄",
-  wild: "✴",
+const spriteSuits = {
+  coral: "brasa",
+  teal: "marea",
+  gold: "chispa",
+  violet: "niebla",
+};
+const numberSpriteNames = ["semilla", "brote", "duende", "hongo", "farol", "golem", "dragon", "fenix"];
+const specialSpriteNames = {
+  skip: "turbina",
+  reverse: "portal",
+  drawtwo: "lluvia",
+  shield: "escudo",
+  swaphands: "intercambio",
 };
 
 let supabase;
@@ -61,6 +71,155 @@ let exchangeSelection = { ownCardId: undefined, targetCardId: undefined };
 let exchangeSubmitting = false;
 let exchangeWasPending = false;
 let exchangeError = "";
+let audioContext;
+let masterGain;
+let musicGain;
+let soundEffectsGain;
+let musicTimeout;
+let musicChordIndex = 0;
+let musicEnabled = musicToggle.checked;
+let soundEffectsEnabled = soundEffectsToggle.checked;
+let masterVolume = Number(audioVolume.value) / 100;
+
+function updateAudioLevels() {
+  audioVolumeValue.value = `${Math.round(masterVolume * 100)}%`;
+  audioVolumeValue.textContent = audioVolumeValue.value;
+  if (!audioContext) return;
+  const now = audioContext.currentTime;
+  masterGain.gain.setTargetAtTime(masterVolume, now, 0.12);
+  musicGain.gain.setTargetAtTime(musicEnabled ? 0.55 : 0, now, 0.2);
+  soundEffectsGain.gain.setTargetAtTime(soundEffectsEnabled ? 0.7 : 0, now, 0.12);
+}
+
+function scheduleAmbientChord() {
+  if (!audioContext || !musicEnabled) return;
+  const chords = [
+    [130.81, 164.81, 196, 246.94],
+    [110, 164.81, 220, 261.63],
+    [130.81, 164.81, 196, 246.94],
+    [98, 146.83, 196, 220],
+  ];
+  const chord = chords[musicChordIndex % chords.length];
+  musicChordIndex += 1;
+  const now = audioContext.currentTime;
+
+  chord.forEach((frequency, index) => {
+    const oscillator = audioContext.createOscillator();
+    const noteGain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    oscillator.detune.value = index % 2 === 0 ? -3 : 3;
+    noteGain.gain.setValueAtTime(0.0001, now);
+    noteGain.gain.exponentialRampToValueAtTime(0.025, now + 1.4);
+    noteGain.gain.setValueAtTime(0.025, now + 5.8);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 8);
+    oscillator.connect(noteGain);
+    noteGain.connect(musicGain);
+    oscillator.start(now);
+    oscillator.stop(now + 8.1);
+  });
+
+  musicTimeout = window.setTimeout(() => {
+    musicTimeout = undefined;
+    scheduleAmbientChord();
+  }, 7600);
+}
+
+function startAmbientMusic() {
+  if (!audioContext || !musicEnabled || musicTimeout !== undefined) return;
+  scheduleAmbientChord();
+}
+
+function stopAmbientMusic() {
+  if (musicTimeout !== undefined) {
+    window.clearTimeout(musicTimeout);
+    musicTimeout = undefined;
+  }
+}
+
+async function unlockAudio() {
+  if (!window.AudioContext) {
+    audioHint.textContent = "Tu navegador no admite audio.";
+    return;
+  }
+  if (!audioContext) {
+    audioContext = new window.AudioContext();
+    masterGain = audioContext.createGain();
+    musicGain = audioContext.createGain();
+    soundEffectsGain = audioContext.createGain();
+    musicGain.connect(masterGain);
+    soundEffectsGain.connect(masterGain);
+    masterGain.connect(audioContext.destination);
+  }
+  if (audioContext.state !== "running") await audioContext.resume();
+  updateAudioLevels();
+  if (musicEnabled) startAmbientMusic();
+  else stopAmbientMusic();
+  audioHint.textContent = "Audio activado. Puedes ajustar la música, los efectos y el volumen.";
+}
+
+function playSound(name) {
+  if (!audioContext || audioContext.state !== "running" || !soundEffectsEnabled) return;
+  const sounds = {
+    card: [[587.33, 0, 0.13], [783.99, 0.08, 0.18]],
+    draw: [[392, 0, 0.16], [523.25, 0.1, 0.22]],
+    pass: [[392, 0, 0.13], [329.63, 0.09, 0.2]],
+    turn: [[523.25, 0, 0.14], [659.25, 0.1, 0.22]],
+    start: [[392, 0, 0.2], [523.25, 0.13, 0.22], [659.25, 0.27, 0.3]],
+    room: [[440, 0, 0.14], [554.37, 0.1, 0.2]],
+    skip: [[659.25, 0, 0.11], [783.99, 0.08, 0.16]],
+    reverse: [[587.33, 0, 0.13], [493.88, 0.1, 0.2]],
+    rain: [[392, 0, 0.18], [329.63, 0.12, 0.24]],
+    shield: [[659.25, 0, 0.12], [783.99, 0.1, 0.12], [987.77, 0.2, 0.28]],
+    exchange: [[440, 0, 0.14], [659.25, 0.12, 0.14], [523.25, 0.24, 0.2]],
+    penalty: [[329.63, 0, 0.2], [261.63, 0.13, 0.24]],
+    win: [[523.25, 0, 0.2], [659.25, 0.14, 0.2], [783.99, 0.28, 0.32]],
+    loss: [[392, 0, 0.2], [329.63, 0.14, 0.2], [261.63, 0.28, 0.3]],
+  };
+  const notes = sounds[name];
+  if (!notes) return;
+  const now = audioContext.currentTime;
+  notes.forEach(([frequency, delay, duration]) => {
+    const oscillator = audioContext.createOscillator();
+    const noteGain = audioContext.createGain();
+    const startsAt = now + delay;
+    const endsAt = startsAt + duration;
+    oscillator.type = "triangle";
+    oscillator.frequency.value = frequency;
+    noteGain.gain.setValueAtTime(0.0001, startsAt);
+    noteGain.gain.exponentialRampToValueAtTime(0.09, startsAt + 0.025);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, endsAt);
+    oscillator.connect(noteGain);
+    noteGain.connect(soundEffectsGain);
+    oscillator.start(startsAt);
+    oscillator.stop(endsAt + 0.02);
+  });
+}
+
+function reportAudioError(error) {
+  audioHint.textContent = `No se pudo activar el audio: ${error.message}`;
+}
+
+function cardSprite(card) {
+  const type = typeof card?.type === "string" ? card.type.trim().toLowerCase() : "";
+  if (type === "wild") return "./Sprites/comodin-cometa.svg";
+  const suit = Object.hasOwn(spriteSuits, card?.color) ? spriteSuits[card.color] : undefined;
+  if (!suit) return "./Sprites/reverso.svg";
+  if (type === "number") {
+    const name = numberSpriteNames[Number(card.value)];
+    return name ? `./Sprites/${suit}-${card.value}-${name}.svg` : "./Sprites/reverso.svg";
+  }
+  const special = Object.hasOwn(specialSpriteNames, type) ? specialSpriteNames[type] : undefined;
+  return special ? `./Sprites/${suit}-${special}.svg` : "./Sprites/reverso.svg";
+}
+
+function cardDescription(card) {
+  const type = typeof card?.type === "string" ? card.type.trim().toLowerCase() : "";
+  const suit = type === "wild"
+    ? "Comodín"
+    : Object.hasOwn(colors, card?.color) ? colors[card.color].name : "Carta";
+  return `${card.name || "Carta"}, ${suit}${card.value !== undefined ? `, ${card.value}` : ""}`;
+}
 
 function showError(message) {
   if (lobbyScreen.classList.contains("hidden")) showToast(message);
@@ -167,36 +326,26 @@ async function activateUser(user) {
   renderAccountDialog();
 }
 
-function cardSymbol(card) {
-  const type = typeof card?.type === "string" ? card.type.trim().toLowerCase() : "";
-  const symbol = symbols[card?.type] ?? symbols[type] ?? (type === "escudo" ? symbols.shield : undefined);
-  if (symbol === undefined) return card?.name || "✦";
-  return typeof symbol === "function" ? symbol(card) : symbol;
-}
-
 function cardColor(card) {
   return card.type === "wild" ? "wild" : card.color;
 }
 
 function cardMarkup(card, playable, clickable = false, animate = false) {
-  const suit = card.type === "wild" ? "COMODÍN" : colors[card.color].name.toUpperCase();
   const disabled = clickable && !playable ? "disabled" : "";
   const tag = clickable ? "button" : "div";
   const action = clickable && playable ? `data-card-id="${card.id}"` : "";
   const animationClass = animate ? " card-enter" : "";
-  return `<${tag} class="game-card${animationClass} color-${cardColor(card)}" ${disabled} ${action} aria-label="${card.name}, ${suit}${card.value !== undefined ? `, ${card.value}` : ""}">
-    <span class="card-corner">${suit}</span><span class="card-symbol">${cardSymbol(card)}</span><span class="card-name">${card.name}</span>
+  return `<${tag} class="game-card${animationClass} color-${cardColor(card)}" ${disabled} ${action} aria-label="${escapeHtml(cardDescription(card))}">
+    <img class="card-sprite" src="${cardSprite(card)}" alt="" draggable="false">
   </${tag}>`;
 }
 
 function exchangeChoiceMarkup(card, side, selectedId) {
-  const suit = card.type === "wild" ? "COMODÍN" : colors[card.color]?.name || "Color";
   const selected = card.id === selectedId;
   return `<button class="game-card exchange-choice color-${cardColor(card)}${selected ? " selected" : ""}" type="button"
     data-exchange-side="${side}" data-exchange-card-id="${escapeHtml(card.id)}"
-    aria-label="${escapeHtml(`${card.name}, ${suit}`)}" aria-pressed="${selected}" ${exchangeSubmitting ? "disabled" : ""}>
-    <span class="card-corner">${escapeHtml(suit.toUpperCase())}</span>
-    <span class="card-symbol">${cardSymbol(card)}</span><span class="card-name">${escapeHtml(card.name)}</span>
+    aria-label="${escapeHtml(cardDescription(card))}" aria-pressed="${selected}" ${exchangeSubmitting ? "disabled" : ""}>
+    <img class="card-sprite" src="${cardSprite(card)}" alt="" draggable="false">
   </button>`;
 }
 
@@ -225,8 +374,9 @@ function renderDiscard() {
   const element = document.querySelector("#discard-card");
   const changed = card.id !== discardCardId;
   element.className = `discard-card color-${cardColor(card)}${changed ? " card-flip" : ""}`;
-  element.innerHTML = `<span class="card-corner">${card.type === "wild" ? "COMODÍN" : colors[card.color].name.toUpperCase()}</span>
-    <span class="card-symbol">${cardSymbol(card)}</span><span class="card-name">${card.name}</span>`;
+  element.setAttribute("role", "img");
+  element.setAttribute("aria-label", `Carta en mesa: ${cardDescription(card)}`);
+  element.innerHTML = `<img class="card-sprite" src="${cardSprite(card)}" alt="">`;
   discardCardId = card.id;
   document.querySelector("#direction-mark").textContent = roomState.direction === 1 ? "↻" : "↺";
 }
@@ -487,9 +637,14 @@ function announceGameTransition(previousState, nextState) {
     && nextState.status === "playing"
     && previousState.currentPlayerId !== nextState.currentPlayerId;
   const topCardChanged = nextState.topCard?.id !== previousState?.topCard?.id;
+  const previousCurrentPlayer = previousState?.players.find((player) => player.id === previousState.currentPlayerId);
+  const nextCurrentPlayer = nextState.players.find((player) => player.id === nextState.currentPlayerId);
+
+  if (started) playSound("start");
 
   if (nextState.status === "finished" && previousState?.status !== "finished") {
     const won = nextState.winnerId === playerId;
+    playSound(won ? "win" : "loss");
     const winnerName = nextState.players.find((player) => player.id === nextState.winnerId)?.name || "Alguien";
     showToast(
       won
@@ -499,6 +654,25 @@ function announceGameTransition(previousState, nextState) {
     );
     return;
   }
+
+  if (topCardChanged && previousState?.status === "playing") {
+    const cardSounds = {
+      number: "card",
+      skip: "skip",
+      reverse: "reverse",
+      drawTwo: "rain",
+      shield: "shield",
+      swapHands: "exchange",
+      wild: "card",
+    };
+    playSound(cardSounds[nextState.topCard?.type] || "card");
+  }
+
+  const drewCard = previousState?.status === "playing"
+    && previousState.currentPlayerId === nextState.currentPlayerId
+    && !previousCurrentPlayer?.drew
+    && nextCurrentPlayer?.drew;
+  if (!topCardChanged && drewCard) playSound("draw");
 
   if (topCardChanged && nextState.topCard?.type === "shield" && Number(previousState?.pendingDraw) > 0) {
     const usedByMe = previousState.currentPlayerId === playerId;
@@ -515,6 +689,7 @@ function announceGameTransition(previousState, nextState) {
   }
 
   if (Number(previousState?.pendingDraw) > 0 && Number(nextState.pendingDraw) === 0 && changedTurn) {
+    playSound("penalty");
     const penalizedPlayer = previousState.players.find((player) => player.id === previousState.currentPlayerId);
     const nextPlayer = nextState.players.find((player) => player.id === nextState.currentPlayerId);
     showToast(
@@ -525,6 +700,9 @@ function announceGameTransition(previousState, nextState) {
     );
     return;
   }
+
+  if (changedTurn && !topCardChanged && previousCurrentPlayer?.drew) playSound("pass");
+  if (changedTurn && nextState.currentPlayerId === playerId) playSound("turn");
 
   if (!started && !changedTurn) return;
 
@@ -616,6 +794,7 @@ async function callAction(type, details = {}) {
 async function runAction(type, details = {}) {
   try {
     const result = await callAction(type, details);
+    if (type === "create_room" || type === "join_room") playSound("room");
     if (type === "leave_room" && result?.left) {
       await removeRoomChannels();
       roomState = undefined;
@@ -1005,6 +1184,25 @@ nameInput.addEventListener("keydown", (event) => {
 });
 roomInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") joinRoom();
+});
+
+musicToggle.addEventListener("change", () => {
+  musicEnabled = musicToggle.checked;
+  void unlockAudio().catch(reportAudioError);
+});
+soundEffectsToggle.addEventListener("change", () => {
+  soundEffectsEnabled = soundEffectsToggle.checked;
+  void unlockAudio().catch(reportAudioError);
+});
+audioVolume.addEventListener("input", () => {
+  masterVolume = Number(audioVolume.value) / 100;
+  updateAudioLevels();
+});
+document.addEventListener("pointerdown", () => {
+  void unlockAudio().catch(reportAudioError);
+});
+document.addEventListener("keydown", () => {
+  void unlockAudio().catch(reportAudioError);
 });
 
 void initialize();

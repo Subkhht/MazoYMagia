@@ -11,6 +11,7 @@ async function build() {
     fs.copyFile(path.join(root, "public", "index.html"), path.join(output, "index.html")),
     fs.copyFile(path.join(root, "public", "style.css"), path.join(output, "style.css")),
     fs.copyFile(path.join(root, "public", "favicon.svg"), path.join(output, "favicon.svg")),
+    fs.cp(path.join(root, "public", "Sprites"), path.join(output, "Sprites"), { recursive: true }),
     fs.writeFile(
       path.join(output, "config.js"),
       `window.MAZO_CONFIG = Object.freeze(${JSON.stringify({

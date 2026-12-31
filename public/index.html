@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101322">
     <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
-    <meta name="application-version" content="0.1.2">
+    <meta name="application-version" content="0.2.0">
     <title>Mazo y Magia — una partida entre amigos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./style.css">
@@ -18,11 +18,24 @@
             <span class="brand-mark" aria-hidden="true">✦</span>
             <span>mazo <i>y</i> magia</span>
           </a>
-          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.1.2" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.1.2</button>
+          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.2.0" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.2.0</button>
         </div>
         <div class="topbar-actions">
           <button class="secondary-button topbar-button" id="open-account" type="button" aria-label="Crear cuenta o iniciar sesión">Cuenta</button>
           <button class="secondary-button topbar-button" id="open-rules" type="button" aria-haspopup="dialog" aria-controls="rules-dialog">¿Cómo jugar?</button>
+          <details class="audio-menu" id="audio-settings">
+            <summary class="secondary-button topbar-button audio-summary" aria-label="Ajustes de sonido">
+              <span class="audio-summary-icon" aria-hidden="true">♫</span><span class="audio-summary-label">Sonido</span>
+            </summary>
+            <div class="audio-panel">
+              <h2>Ajustes de sonido</h2>
+              <label class="audio-option"><input id="music-enabled" type="checkbox" checked> Música relajante</label>
+              <label class="audio-option"><input id="sound-effects-enabled" type="checkbox" checked> Efectos de juego</label>
+              <label class="audio-volume-label" for="audio-volume">Volumen general <output id="audio-volume-value" for="audio-volume">30%</output></label>
+              <input id="audio-volume" type="range" min="0" max="100" value="30">
+              <p id="audio-hint" aria-live="polite">El audio empieza después de tu primer toque o tecla.</p>
+            </div>
+          </details>
           <div class="connection"><span class="connection-dot"></span><span id="connection-label">Conectando…</span></div>
         </div>
       </header>
@@ -77,19 +90,27 @@
       <dialog class="info-dialog changelog-dialog" id="changelog-dialog" aria-labelledby="changelog-title">
         <div class="dialog-heading">
           <div class="changelog-heading">
-            <span class="eyebrow">NOVEDADES · VERSIÓN 0.1.2</span>
+            <span class="eyebrow">NOVEDADES · VERSIÓN 0.2.0</span>
             <h2 id="changelog-title">Historial de cambios</h2>
           </div>
           <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
         </div>
         <article class="changelog-entry changelog-current">
-          <div class="changelog-entry-title"><span class="version-badge">v0.1.2</span><h3>Turnos más claros y juego más fluido</h3></div>
+          <div class="changelog-entry-title"><span class="version-badge">v0.2.0</span><h3>Cartas ilustradas y ambiente sonoro</h3></div>
+          <ul>
+            <li>Las cartas de la mano, la mesa y el Intercambio muestran ahora las ilustraciones de sus sprites.</li>
+            <li>Música ambiental relajante y efectos para las acciones y momentos de la partida.</li>
+            <li>Controles para activar la música, los efectos y ajustar el volumen; el audio se inicia tras la primera interacción.</li>
+          </ul>
+        </article>
+        <details class="changelog-entry changelog-archive">
+          <summary><span class="version-badge">v0.1.2</span><span class="changelog-summary-title">Turnos más claros y juego más fluido</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
           <ul>
             <li>Robar y pasar turno ahora destacan más, con controles cómodos también en móvil.</li>
             <li>Corregida la confirmación de Intercambio y retirado el botón de abandonar del menú.</li>
             <li>El icono de Escudo se muestra correctamente.</li>
           </ul>
-        </article>
+        </details>
         <details class="changelog-entry changelog-archive">
           <summary><span class="version-badge">v0.1.1</span><span class="changelog-summary-title">Nuevas cartas y un Intercambio más estratégico</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
           <ul>
@@ -205,9 +226,9 @@
           <h1>La magia está<br>en <span>tu mano.</span></h1>
           <p>Combina colores y números, juega tus cartas antes que nadie y que la suerte te acompañe.</p>
           <div class="sample-cards" aria-hidden="true">
-            <div class="sample-card sample-card-coral"><span>✹</span><small>BRASA</small><b>7</b></div>
-            <div class="sample-card sample-card-teal"><span>☾</span><small>MAREA</small><b>4</b></div>
-            <div class="sample-card sample-card-violet"><span>✦</span><small>COMETA</small><b>↗</b></div>
+            <img class="sample-card" src="./Sprites/brasa-7-fenix.svg" alt="">
+            <img class="sample-card" src="./Sprites/marea-4-farol.svg" alt="">
+            <img class="sample-card" src="./Sprites/comodin-cometa.svg" alt="">
           </div>
         </div>
         <div class="lobby-card">
@@ -250,8 +271,8 @@
           <section class="table-area" aria-label="Mesa de juego">
             <div class="turn-banner hidden" id="turn-banner"></div>
             <div class="table-center">
-              <div class="draw-pile" aria-label="Mazo para robar">
-                <span>✦</span><small>MAZO</small>
+              <div class="draw-pile" role="img" aria-label="Reverso de las cartas del mazo">
+                <img class="card-sprite" src="./Sprites/reverso.svg" alt="">
               </div>
               <div class="discard-card" id="discard-card"></div>
               <div class="direction-mark" id="direction-mark" aria-label="Sentido de juego">↻</div>

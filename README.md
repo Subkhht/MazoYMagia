@@ -2,14 +2,14 @@
 
 Juego de cartas multijugador para navegador, con partidas de 2 a 50 personas. Supabase guarda el estado de cada sala en Postgres, valida las acciones con una función transaccional y distribuye cambios mediante canales privados de Realtime.
 
-Versión actual: **0.1.2**. El historial de cambios está en la barra superior.
+Versión actual: **0.2.0**. El historial de cambios está en la barra superior.
 
 ## Preparar Supabase
 
 1. Crea un proyecto en Supabase.
 2. En **Authentication → Sign In / Providers**, habilita **Allow new users to sign up**, **Email** y **Anonymous**.
 3. En **Realtime → Settings**, desactiva el acceso público a los canales.
-4. Ejecuta en orden las migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql) y [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql) en el SQL Editor del proyecto.
+4. Ejecuta en orden las cinco migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql) y [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql) en el SQL Editor del proyecto.
 5. Copia la URL del proyecto y su clave **Publishable** desde el panel **Connect**.
 
 Las cuentas se registran con correo y contraseña; el nombre de usuario es el nombre público del perfil y debe ser único, sin distinguir mayúsculas de minúsculas. Supabase Auth gestiona las contraseñas: la aplicación no las guarda en la tabla de perfiles y no se almacenan en texto claro. Los nombres de usuario admiten de 3 a 18 letras, números o guiones bajos. El acceso anónimo sigue disponible sin cambios.
@@ -30,7 +30,7 @@ pnpm start
 
 Abre [http://localhost:3000](http://localhost:3000). El usuario invitado y su sala se recuperan al recargar en el mismo navegador. Si se borra el almacenamiento del navegador, se pierde esa identidad anónima.
 
-Las pruebas locales comprueban la compilación, el servidor web y la exposición de la configuración pública. Para probar partidas reales, configura un proyecto Supabase y aplica las tres migraciones en orden.
+Las pruebas locales comprueban la compilación, la copia y el servicio de los sprites, el servidor web y la exposición de la configuración pública. Para probar partidas reales, configura un proyecto Supabase y aplica las cinco migraciones en orden.
 
 ## Publicar en GitHub Pages
 
@@ -56,3 +56,5 @@ Supabase limita por defecto los nuevos inicios de sesión anónimos por direcci�
 - **Cometa** es comodín: elige Brasa, Marea, Chispa o Niebla.
 - **Escudo** cancela las dos cartas de Lluvia y deja a quien lo juega con su turno normal.
 - **Intercambio** permite elegir a otra persona y cambiar una carta de cada mano. Solo verás la mano del objetivo elegido y no podrás cambiarlo después; si es tu última carta, ganas directamente.
+
+Las cartas usan ilustraciones SVG de `public/Sprites`, incluidas automáticamente en la compilación de GitHub Pages. La música ambiental y los efectos se sintetizan en el navegador; puedes activarlos por separado y ajustar el volumen desde **Sonido**. Por las restricciones de reproducción automática del navegador, el audio comienza después de la primera interacción.
