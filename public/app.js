@@ -247,7 +247,7 @@ function renderHand() {
   renderedHandIds = new Set(hand.map((card) => card.id));
   document.querySelector("#hand-actions").classList.toggle("hidden", roomState.status !== "playing");
   document.querySelector("#draw-card").disabled = !myTurn || (!pendingDraw && me?.drew);
-  document.querySelector("#draw-card").textContent = pendingDraw
+  document.querySelector("#draw-card-label").textContent = pendingDraw
     ? `Robar ${pendingDraw} cartas y pasar`
     : me?.drew ? "Ya has robado" : "Robar carta";
   document.querySelector("#end-turn").classList.toggle("hidden", !myTurn || !me?.drew);

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101322">
     <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
-    <meta name="application-version" content="0.1.1">
+    <meta name="application-version" content="0.1.2">
     <title>Mazo y Magia — una partida entre amigos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./style.css">
@@ -18,7 +18,7 @@
             <span class="brand-mark" aria-hidden="true">✦</span>
             <span>mazo <i>y</i> magia</span>
           </a>
-          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.1.1" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.1.1</button>
+          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.1.2" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.1.2</button>
         </div>
         <div class="topbar-actions">
           <button class="secondary-button topbar-button" id="open-account" type="button" aria-label="Crear cuenta o iniciar sesión">Cuenta</button>
@@ -77,55 +77,48 @@
       <dialog class="info-dialog changelog-dialog" id="changelog-dialog" aria-labelledby="changelog-title">
         <div class="dialog-heading">
           <div class="changelog-heading">
-            <span class="eyebrow">VERSIÓN ACTUAL · 0.1.1</span>
+            <span class="eyebrow">NOVEDADES · VERSIÓN 0.1.2</span>
             <h2 id="changelog-title">Historial de cambios</h2>
           </div>
           <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
         </div>
-        <article class="changelog-entry">
-          <span class="version-badge">v0.1.1</span>
-          <div>
-            <h3>Nuevas cartas y un Intercambio más estratégico</h3>
-            <ul>
-              <li>Escudo cancela la penalización de Lluvia y conserva tu turno normal.</li>
-              <li>Intercambio te permite elegir una carta de tu mano y otra de la persona que elijas.</li>
-              <li>Solo se revela la mano del objetivo; una vez elegido, no puedes cambiar de jugador.</li>
-            </ul>
-          </div>
+        <article class="changelog-entry changelog-current">
+          <div class="changelog-entry-title"><span class="version-badge">v0.1.2</span><h3>Turnos más claros y juego más fluido</h3></div>
+          <ul>
+            <li>Robar y pasar turno ahora destacan más, con controles cómodos también en móvil.</li>
+            <li>Corregida la confirmación de Intercambio y retirado el botón de abandonar del menú.</li>
+            <li>El icono de Escudo se muestra correctamente.</li>
+          </ul>
         </article>
-        <article class="changelog-entry">
-          <span class="version-badge">v0.1.0</span>
-          <div>
-            <h3>Cuentas y perfiles personalizados</h3>
-            <ul>
-              <li>Registro e inicio de sesión con correo y contraseña, además del modo anónimo.</li>
-              <li>Perfiles con nombre de usuario único e imagen personalizada.</li>
-              <li>Los avatares aparecen junto a los jugadores durante las partidas.</li>
-            </ul>
-          </div>
-        </article>
-        <article class="changelog-entry">
-          <span class="version-badge">v0.0.2</span>
-          <div>
-            <h3>Mejoras de interfaz y experiencia de juego</h3>
-            <ul>
-              <li>Reglas e historial accesibles desde la barra superior.</li>
-              <li>Avisos de turno, victoria y derrota grandes, centrados y animados.</li>
-              <li>Acceso a la partida más claro desde la pantalla de inicio.</li>
-            </ul>
-          </div>
-        </article>
-        <article class="changelog-entry">
-          <span class="version-badge">v0.0.1</span>
-          <div>
-            <h3>Primera versión jugable</h3>
-            <ul>
-              <li>Salas multijugador para 2–50 personas.</li>
-              <li>Partidas sincronizadas con Supabase y manos privadas.</li>
-              <li>Cartas especiales, reglas y turnos en tiempo real.</li>
-            </ul>
-          </div>
-        </article>
+        <details class="changelog-entry changelog-archive">
+          <summary><span class="version-badge">v0.1.1</span><span class="changelog-summary-title">Nuevas cartas y un Intercambio más estratégico</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
+          <ul>
+            <li>Escudo cancela la penalización de Lluvia y conserva tu turno normal.</li>
+            <li>Intercambio permite elegir una carta de cada mano.</li>
+            <li>Solo se revela la mano del objetivo elegido.</li>
+          </ul>
+        </details>
+        <details class="changelog-entry changelog-archive">
+          <summary><span class="version-badge">v0.1.0</span><span class="changelog-summary-title">Cuentas y perfiles personalizados</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
+          <ul>
+            <li>Registro por correo y contraseña, además del modo anónimo.</li>
+            <li>Perfiles con nombre único e imagen personalizada.</li>
+          </ul>
+        </details>
+        <details class="changelog-entry changelog-archive">
+          <summary><span class="version-badge">v0.0.2</span><span class="changelog-summary-title">Mejoras de interfaz y experiencia de juego</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
+          <ul>
+            <li>Reglas e historial accesibles desde la barra superior.</li>
+            <li>Avisos de turno, victoria y derrota grandes y animados.</li>
+          </ul>
+        </details>
+        <details class="changelog-entry changelog-archive">
+          <summary><span class="version-badge">v0.0.1</span><span class="changelog-summary-title">Primera versión jugable</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
+          <ul>
+            <li>Salas para 2–50 personas, sincronizadas en tiempo real.</li>
+            <li>Cartas especiales, reglas y manos privadas.</li>
+          </ul>
+        </details>
       </dialog>
 
       <dialog class="info-dialog account-dialog" id="account-dialog" aria-labelledby="account-title">
@@ -270,8 +263,14 @@
         <section class="hand-section">
           <div class="hand-heading"><div><span class="eyebrow">TU MANO</span><h3 id="hand-title">Tus cartas</h3></div>
             <div class="hand-actions hidden" id="hand-actions">
-              <button class="secondary-button" id="draw-card">Robar carta</button>
-              <button class="text-button hidden" id="end-turn">Pasar turno</button>
+              <button class="hand-action-button draw-action" id="draw-card" type="button">
+                <span class="hand-action-icon" aria-hidden="true">↓</span>
+                <span id="draw-card-label">Robar carta</span>
+              </button>
+              <button class="hand-action-button pass-action hidden" id="end-turn" type="button">
+                <span class="hand-action-icon" aria-hidden="true">↪</span>
+                <span>Pasar turno</span>
+              </button>
             </div>
           </div>
           <div class="hand-cards" id="hand-cards"></div>

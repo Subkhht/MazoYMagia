@@ -80,8 +80,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.1\.1/);
-    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.1\.1"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /v0\.1\.2/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.1\.2"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
     assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
     assert.match(page, /id="open-account"[^>]*aria-label="Crear cuenta o iniciar sesión"/);
     assert.match(page, /<dialog[^>]*id="rules-dialog"[^>]*aria-labelledby="rules-title"/);
@@ -92,11 +92,15 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /id="profile-avatar-file" type="file" accept="image\/png,image\/jpeg,image\/webp"/);
     assert.match(page, /<b>Escudo<\/b><small>Úsalo como respuesta a Lluvia/);
     assert.match(page, /<b>Intercambio<\/b><small>Elige a otra persona y cambia una carta/);
-    assert.match(page, /VERSIÓN ACTUAL · 0\.1\.1/);
-    assert.match(page, /<span class="version-badge">v0\.1\.1<\/span>/);
+    assert.match(page, /NOVEDADES · VERSIÓN 0\.1\.2/);
+    assert.match(page, /<span class="version-badge">v0\.1\.2<\/span>/);
+    assert.match(page, /class="changelog-entry changelog-current"/);
+    assert.match(page, /<details class="changelog-entry changelog-archive"/);
     assert.match(page, /id="exchange-dialog"[^>]*aria-labelledby="exchange-title"/);
     assert.match(page, /id="exchange-player-options"/);
     assert.match(page, /id="exchange-target-cards"/);
+    assert.match(page, /class="hand-action-button draw-action" id="draw-card"/);
+    assert.match(page, /class="hand-action-button pass-action hidden" id="end-turn"/);
     assert.equal(configResponse.headers.get("cache-control"), "no-store");
     const config = await configResponse.text();
     assert.match(config, /https:\/\/demo\.supabase\.co/);
