@@ -209,6 +209,10 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
     path.join(root, "supabase", "migrations", "20270101000000_classic_elo.sql"),
     "utf8"
   );
+  const progressionFixMigration = await fs.readFile(
+    path.join(root, "supabase", "migrations", "20270101010000_fix_progression_recording.sql"),
+    "utf8"
+  );
 
   assert.match(page, /id="exchange-player-options"/);
   assert.match(page, /id="exchange-target-cards"/);
@@ -250,5 +254,8 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(eloMigration, /left join public\.profiles as profile/);
   assert.match(eloMigration, /player\.value ->> 'isBot' is distinct from 'true'/);
   assert.match(eloMigration, /rating\.key <> v_profile\.id::text/);
+  assert.match(progressionFixMigration, /v_profile public\.profiles;/);
+  assert.match(progressionFixMigration, /private\.reset_and_increment_daily\(v_profile, 'plays'\)/);
+  assert.match(progressionFixMigration, /raise warning 'No se pudo guardar la progresión de la partida/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });

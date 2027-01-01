@@ -14,7 +14,7 @@ declare
   v_won boolean;
   v_delta integer;
   v_xp integer;
-  v_profile record;
+  v_profile public.profiles;
   v_progress jsonb;
   v_level integer;
   v_tier text;
