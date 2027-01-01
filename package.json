@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.91.0",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "supabase": "^3.8.0"
   }
 }
