@@ -9,8 +9,12 @@ Versión actual: **0.3.1**. El historial de cambios está en la barra superior.
 1. Crea un proyecto en Supabase.
 2. En **Authentication → Sign In / Providers**, habilita **Allow new users to sign up**, **Email** y **Anonymous**.
 3. En **Realtime → Settings**, desactiva el acceso público a los canales.
-4. Ejecuta en orden las ocho migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql), [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql), [`20261231050000_progression_quick_match.sql`](./supabase/migrations/20261231050000_progression_quick_match.sql), [`20261231060000_real_player_timer.sql`](./supabase/migrations/20261231060000_real_player_timer.sql) y [`20270101000000_classic_elo.sql`](./supabase/migrations/20270101000000_classic_elo.sql) en el SQL Editor del proyecto. Si ya ejecutaste las siete anteriores, ejecuta solo la nueva migración.
+4. En un proyecto nuevo, ejecuta en orden las ocho migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql), [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql), [`20261231050000_progression_quick_match.sql`](./supabase/migrations/20261231050000_progression_quick_match.sql), [`20261231060000_real_player_timer.sql`](./supabase/migrations/20261231060000_real_player_timer.sql) y [`20270101000000_classic_elo.sql`](./supabase/migrations/20270101000000_classic_elo.sql) en el SQL Editor del proyecto. En una base que ya tiene `public.game_rooms`, no vuelvas a ejecutar desde la primera migración: si las siete anteriores ya se aplicaron, ejecuta únicamente la nueva migración de ELO. GitHub Actions solo publica la web; no ejecuta SQL en Supabase.
 5. Copia la URL del proyecto y su clave **Publishable** desde el panel **Connect**.
+
+### Supabase Preview en GitHub
+
+Si las migraciones anteriores se ejecutaron manualmente en el SQL Editor, Supabase puede tener el esquema pero no las versiones registradas en su historial. El check **Supabase Preview** puede entonces intentar recrear `game_rooms`. Enlaza el proyecto con Supabase CLI y consulta el historial con `supabase migration list --linked`. Para cada una de las siete migraciones anteriores que ya esté aplicada en la base pero falte del historial remoto, registra la versión con `supabase migration repair --status applied <versión>`. No registres como aplicada una migración que aún no se ejecutó; deja que Preview o `supabase db push` la aplique. Después vuelve a ejecutar el check de Preview.
 
 Las cuentas se registran con correo y contraseña; el nombre de usuario es el nombre público del perfil y debe ser único, sin distinguir mayúsculas de minúsculas. Supabase Auth gestiona las contraseñas: la aplicación no las guarda en la tabla de perfiles y no se almacenan en texto claro. Los nombres de usuario admiten de 3 a 18 letras, números o guiones bajos. El acceso anónimo sigue disponible sin cambios.
 
@@ -49,9 +53,9 @@ Supabase limita por defecto los nuevos inicios de sesión anónimos por direcci�
 
 ## Progresión actual
 
-Al ganar se reciben 40 XP y al perder, 18 XP. Cada 100 XP se sube un nivel. Los rangos son Aprendiz (menos de 1100), Explorador (1100), Hechicero (1300) y Maestro (1600); los cosméticos se desbloquean al alcanzar su nivel indicado. Las misiones diarias cuentan partidas jugadas, victorias y Escudos, y se reinician según la fecha del servidor.
+Los jugadores con perfil reciben 40 XP al ganar y 18 al perder. Cada 100 XP se sube un nivel. Los rangos son Aprendiz (menos de 1100), Explorador (1100), Hechicero (1300) y Maestro (1600); los cosméticos se desbloquean al alcanzar su nivel indicado. Las misiones diarias cuentan partidas jugadas, victorias y Escudos, y se reinician según la fecha del servidor.
 
-El ELO empieza en 1000 y usa la fórmula estándar con K=32: los puntos dependen del resultado y de la diferencia de rating; en partidas de más de dos personas, se compara con el rating medio de los rivales. Las partidas contra bots no modifican ELO, pero sí otorgan XP.
+El ELO empieza en 1000 y usa la fórmula estándar con K=32: los puntos dependen del resultado y de la diferencia de rating; en partidas de más de dos personas, se compara con el rating medio de los rivales. Los invitados cuentan como rivales humanos con rating 1000; solo se guarda progreso para jugadores con perfil. Las partidas contra bots no modifican ELO.
 
 ## Cartas y turnos
 

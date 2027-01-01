@@ -246,6 +246,9 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(eloMigration, /v_mode <> 'bots' and v_human_player_count > 1/);
   assert.match(eloMigration, /v_expected_score := 1 \/ \(/);
   assert.match(eloMigration, /v_delta := round\([\s\S]*32 \*\s*\(\(case when v_won then 1 else 0 end\) - v_expected_score\)/);
+  assert.match(eloMigration, /jsonb_object_agg\(player\.value ->> 'id', coalesce\(profile\.rating, 1000\)\)/);
+  assert.match(eloMigration, /left join public\.profiles as profile/);
+  assert.match(eloMigration, /player\.value ->> 'isBot' is distinct from 'true'/);
   assert.match(eloMigration, /rating\.key <> v_profile\.id::text/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });

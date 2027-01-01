@@ -30,12 +30,12 @@ begin
   end if;
 
   select coalesce(
-    jsonb_object_agg(profile.id::text, coalesce(profile.rating, 1000)),
+    jsonb_object_agg(player.value ->> 'id', coalesce(profile.rating, 1000)),
     '{}'::jsonb
   )
   into v_player_ratings
   from jsonb_array_elements(coalesce(p_state -> 'players', '[]'::jsonb)) as player(value)
-  join public.profiles as profile on profile.id::text = (player.value ->> 'id')
+  left join public.profiles as profile on profile.id::text = (player.value ->> 'id')
   where player.value ->> 'isBot' is distinct from 'true';
 
   select count(*) into v_human_player_count
