@@ -65,6 +65,7 @@ let supabase;
 let playerId;
 let currentUser;
 let currentProfile;
+let progressionRefreshKey;
 let accountMode = "signin";
 let avatarPreviewUrl;
 let roomState;
@@ -73,6 +74,8 @@ let roomChannel;
 let privateChannel;
 let activeRoomCode;
 let subscribedRoomCode;
+let roomSubscriptionPromise;
+let roomSubscriptionTarget;
 let toastTimer;
 let renderedHandIds = new Set();
 let discardCardId;
@@ -432,6 +435,19 @@ async function loadAccountProfile(user) {
   currentProfile = data;
 }
 
+async function refreshProgressAfterMatch(roomCode) {
+  if (!currentUser || currentUser.is_anonymous) return;
+  const refreshKey = `${currentUser.id}:${roomCode}`;
+  if (progressionRefreshKey === refreshKey) return;
+  progressionRefreshKey = refreshKey;
+  try {
+    await loadAccountProfile(currentUser);
+  } catch (error) {
+    if (progressionRefreshKey === refreshKey) progressionRefreshKey = undefined;
+    showError(`No se pudo actualizar la progresión: ${error.message}`);
+  }
+}
+
 async function activateUser(user) {
   currentUser = user;
   playerId = user.id;
@@ -659,12 +675,15 @@ async function completeHandExchange() {
 
 function applyState(nextState, isPrivateState = false) {
   if (!nextState || !Array.isArray(nextState.players)) return;
+  const sameRoom = roomState?.roomCode === nextState.roomCode;
   const nextRevision = Number(nextState.revision) || 0;
   const currentRevision = Number(roomState?.revision) || 0;
-  if (roomState && nextRevision < currentRevision) return;
-  if (roomState && nextRevision === currentRevision && stateHasPrivateHand && !isPrivateState) return;
+  if (roomState && sameRoom && nextRevision < currentRevision) return;
+  if (roomState && sameRoom && nextRevision === currentRevision && stateHasPrivateHand && !isPrivateState) return;
 
-  const previousHand = roomState?.players.find((player) => player.id === playerId)?.hand;
+  const previousHand = sameRoom
+    ? roomState?.players.find((player) => player.id === playerId)?.hand
+    : undefined;
   const previousState = roomState;
   if (!isPrivateState && Array.isArray(previousHand)) {
     nextState = {
@@ -699,6 +718,7 @@ function applyState(nextState, isPrivateState = false) {
   const waiting = roomState.status === "waiting";
   const playing = roomState.status === "playing";
   const finished = roomState.status === "finished";
+  if (finished) void refreshProgressAfterMatch(roomState.roomCode);
   const botGame = roomState.mode === "bots";
   rematchButton.classList.toggle("hidden", !finished || botGame);
   if (botGame) {
@@ -922,14 +942,17 @@ function announceGameTransition(previousState, nextState) {
 
 function subscribeChannel(channel) {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("La conexión con Supabase tardó demasiado.")), 12000);
+    const timeout = setTimeout(
+      () => reject(new Error("No se pudo abrir el canal (TIMED_OUT): la conexión con Supabase tardó demasiado.")),
+      12000
+    );
     channel.subscribe((status, error) => {
       if (status === "SUBSCRIBED") {
         clearTimeout(timeout);
         resolve();
       } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
         clearTimeout(timeout);
-        reject(error || new Error(`No se pudo abrir el canal (${status}).`));
+        reject(new Error(`No se pudo abrir el canal (${status})${error?.message ? `: ${error.message}` : "."}`));
       }
     });
   });
@@ -945,6 +968,37 @@ async function removeRoomChannels() {
 
 async function subscribeToRoom(roomCode) {
   if (roomChannel && privateChannel && subscribedRoomCode === roomCode) return;
+  if (roomSubscriptionPromise) {
+    const inFlight = roomSubscriptionPromise;
+    const inFlightTarget = roomSubscriptionTarget;
+    if (roomSubscriptionTarget === roomCode) {
+      await inFlight;
+      return;
+    }
+    try {
+      await inFlight;
+    } catch (error) {
+      if (activeRoomCode === inFlightTarget) {
+        showError(`No se pudo abrir la sala: ${error.message}`);
+      }
+    }
+    if (roomChannel && privateChannel && subscribedRoomCode === roomCode) return;
+  }
+
+  const subscription = subscribeToRoomChannels(roomCode);
+  roomSubscriptionPromise = subscription;
+  roomSubscriptionTarget = roomCode;
+  try {
+    await subscription;
+  } finally {
+    if (roomSubscriptionPromise === subscription) {
+      roomSubscriptionPromise = undefined;
+      roomSubscriptionTarget = undefined;
+    }
+  }
+}
+
+async function subscribeToRoomChannels(roomCode) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     await removeRoomChannels();
 
@@ -967,7 +1021,10 @@ async function subscribeToRoom(roomCode) {
       return;
     } catch (error) {
       await removeRoomChannels();
-      if (attempt === 0 && String(error?.message || error).includes("MissingPartition")) {
+      const errorMessage = String(error?.message || error);
+      const retryable = ["MissingPartition", "TIMED_OUT", "CHANNEL_ERROR", "CLOSED"]
+        .some((signal) => errorMessage.includes(signal));
+      if (attempt === 0 && retryable) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         continue;
       }

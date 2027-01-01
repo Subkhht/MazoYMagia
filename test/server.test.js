@@ -153,6 +153,14 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(appSource, /type === "win" \|\| type === "loss" \? 3000 : 2000/);
     assert.match(appSource, /nextState\.rematchRoomCode/);
     assert.match(appSource, /subscribeToRoom\(rematchRoomCode\)/);
+    assert.match(appSource, /const sameRoom = roomState\?\.roomCode === nextState\.roomCode/);
+    assert.match(appSource, /roomState && sameRoom && nextRevision < currentRevision/);
+    assert.match(appSource, /const previousHand = sameRoom/);
+    assert.match(appSource, /refreshProgressAfterMatch\(roomState\.roomCode\)/);
+    assert.match(appSource, /const retryable = \["MissingPartition", "TIMED_OUT", "CHANNEL_ERROR", "CLOSED"\]/);
+    assert.match(appSource, /errorMessage\.includes\(signal\)/);
+    assert.match(appSource, /let roomSubscriptionPromise/);
+    assert.match(appSource, /async function subscribeToRoomChannels/);
     assert.match(appSource, /async function resetRoomScreen/);
     assert.match(appSource, /if \(type === "leave_room"\)/);
     assert.match(appSource, /function scheduleAmbientChord\(\)/);
@@ -197,6 +205,10 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
     path.join(root, "supabase", "migrations", "20261231060000_real_player_timer.sql"),
     "utf8"
   );
+  const eloMigration = await fs.readFile(
+    path.join(root, "supabase", "migrations", "20270101000000_classic_elo.sql"),
+    "utf8"
+  );
 
   assert.match(page, /id="exchange-player-options"/);
   assert.match(page, /id="exchange-target-cards"/);
@@ -231,5 +243,9 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(timerMigration, /greatest\(1, \(v_player_count \+ 1\) \/ 2\)/);
   assert.match(timerMigration, /No hay revancha disponible en partidas contra bots/);
   assert.match(timerMigration, /if v_action_type in \('play_card', 'begin_hand_exchange', 'complete_hand_exchange', 'draw_card', 'end_turn'\)[\s\S]*return public\.game_action\(jsonb_build_object\([\s\S]*'resolve_turn_timer'/);
+  assert.match(eloMigration, /v_mode <> 'bots' and v_human_player_count > 1/);
+  assert.match(eloMigration, /v_expected_score := 1 \/ \(/);
+  assert.match(eloMigration, /v_delta := round\([\s\S]*32 \*\s*\(\(case when v_won then 1 else 0 end\) - v_expected_score\)/);
+  assert.match(eloMigration, /rating\.key <> v_profile\.id::text/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });

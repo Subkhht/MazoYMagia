@@ -9,7 +9,7 @@ Versión actual: **0.3.1**. El historial de cambios está en la barra superior.
 1. Crea un proyecto en Supabase.
 2. En **Authentication → Sign In / Providers**, habilita **Allow new users to sign up**, **Email** y **Anonymous**.
 3. En **Realtime → Settings**, desactiva el acceso público a los canales.
-4. Ejecuta en orden las siete migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql), [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql), [`20261231050000_progression_quick_match.sql`](./supabase/migrations/20261231050000_progression_quick_match.sql) y [`20261231060000_real_player_timer.sql`](./supabase/migrations/20261231060000_real_player_timer.sql) en el SQL Editor del proyecto.
+4. Ejecuta en orden las ocho migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql), [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql), [`20261231050000_progression_quick_match.sql`](./supabase/migrations/20261231050000_progression_quick_match.sql), [`20261231060000_real_player_timer.sql`](./supabase/migrations/20261231060000_real_player_timer.sql) y [`20270101000000_classic_elo.sql`](./supabase/migrations/20270101000000_classic_elo.sql) en el SQL Editor del proyecto. Si ya ejecutaste las siete anteriores, ejecuta solo la nueva migración.
 5. Copia la URL del proyecto y su clave **Publishable** desde el panel **Connect**.
 
 Las cuentas se registran con correo y contraseña; el nombre de usuario es el nombre público del perfil y debe ser único, sin distinguir mayúsculas de minúsculas. Supabase Auth gestiona las contraseñas: la aplicación no las guarda en la tabla de perfiles y no se almacenan en texto claro. Los nombres de usuario admiten de 3 a 18 letras, números o guiones bajos. El acceso anónimo sigue disponible sin cambios.
@@ -46,6 +46,12 @@ Cuando termine el workflow, la URL será `https://<usuario>.github.io/<repositor
 Cada sala admite hasta 50 personas. Las acciones se serializan por sala en Postgres y cada jugador recibe su mano mediante un canal privado propio; el canal de la sala solo distribuye el estado público. Las salas se eliminan cuando se va su último miembro; al pedir revancha, todos sus jugadores reciben la misma sala nueva y la sala anterior se elimina cuando empieza esa partida. En partidas con personas reales, el temporizador de un minuto se activa cuando vota la mitad o más de los jugadores y pasa automáticamente el turno vencido. Las salas que queden abandonadas se limpian al crear otra sala si llevan más de 24 horas inactivas. Comprueba los límites de conexiones y mensajes de Realtime del plan elegido antes de organizar una partida grande.
 
 Supabase limita por defecto los nuevos inicios de sesión anónimos por dirección IP. Si muchas personas se conectan desde la misma red, revisa el límite de Auth y configura CAPTCHA o medidas antiabuso antes de aumentarlo.
+
+## Progresión actual
+
+Al ganar se reciben 40 XP y al perder, 18 XP. Cada 100 XP se sube un nivel. Los rangos son Aprendiz (menos de 1100), Explorador (1100), Hechicero (1300) y Maestro (1600); los cosméticos se desbloquean al alcanzar su nivel indicado. Las misiones diarias cuentan partidas jugadas, victorias y Escudos, y se reinician según la fecha del servidor.
+
+El ELO empieza en 1000 y usa la fórmula estándar con K=32: los puntos dependen del resultado y de la diferencia de rating; en partidas de más de dos personas, se compara con el rating medio de los rivales. Las partidas contra bots no modifican ELO, pero sí otorgan XP.
 
 ## Cartas y turnos
 
