@@ -514,8 +514,7 @@ function renderDiscard() {
 
 function isPlayable(card) {
   const pendingDraw = Number(roomState.pendingDraw) || 0;
-  if (card.type === "shield") return pendingDraw > 0;
-  if (pendingDraw > 0) return false;
+  if (pendingDraw > 0) return card.type === "shield";
   const topCard = roomState.topCard;
   return card.type === "wild"
     || card.color === roomState.currentColor
@@ -1472,8 +1471,21 @@ document.querySelector("#confirm-exchange").addEventListener("click", () => void
 document.querySelector("#open-rules").addEventListener("click", () => {
   document.querySelector("#rules-dialog").showModal();
 });
+const changelogDialog = document.querySelector("#changelog-dialog");
 document.querySelector("#open-changelog").addEventListener("click", () => {
-  document.querySelector("#changelog-dialog").showModal();
+  changelogDialog.showModal();
+});
+changelogDialog.addEventListener("click", (event) => {
+  if (event.target !== changelogDialog) return;
+  const bounds = changelogDialog.getBoundingClientRect();
+  if (
+    event.clientX < bounds.left
+    || event.clientX > bounds.right
+    || event.clientY < bounds.top
+    || event.clientY > bounds.bottom
+  ) {
+    changelogDialog.close();
+  }
 });
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => button.closest("dialog").close());

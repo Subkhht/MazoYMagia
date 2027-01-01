@@ -2,14 +2,14 @@
 
 Juego de cartas multijugador para navegador, con partidas de 2 a 50 personas. Supabase guarda el estado de cada sala en Postgres, valida las acciones con una función transaccional y distribuye cambios mediante canales privados de Realtime.
 
-Versión actual: **0.3.1**. El historial de cambios está en la barra superior.
+Versión actual: **1.0.0**. El historial de cambios está en la barra superior.
 
 ## Preparar Supabase
 
 1. Crea un proyecto en Supabase.
 2. En **Authentication → Sign In / Providers**, habilita **Allow new users to sign up**, **Email** y **Anonymous**.
 3. En **Realtime → Settings**, desactiva el acceso público a los canales.
-4. En un proyecto nuevo, ejecuta en orden las nueve migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql), [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql), [`20261231050000_progression_quick_match.sql`](./supabase/migrations/20261231050000_progression_quick_match.sql), [`20261231060000_real_player_timer.sql`](./supabase/migrations/20261231060000_real_player_timer.sql), [`20270101000000_classic_elo.sql`](./supabase/migrations/20270101000000_classic_elo.sql) y [`20270101010000_fix_progression_recording.sql`](./supabase/migrations/20270101010000_fix_progression_recording.sql) en el SQL Editor del proyecto. En una base que ya tiene `public.game_rooms`, no vuelvas a ejecutar desde la primera migración: aplica únicamente las migraciones que todavía no se hayan ejecutado. GitHub Actions solo publica la web; no ejecuta SQL en Supabase.
+4. En un proyecto nuevo, ejecuta en orden las diez migraciones [`20261231000000_game_rooms.sql`](./supabase/migrations/20261231000000_game_rooms.sql), [`20261231010000_user_profiles.sql`](./supabase/migrations/20261231010000_user_profiles.sql), [`20261231020000_expansion_cards.sql`](./supabase/migrations/20261231020000_expansion_cards.sql), [`20261231030000_targeted_card_exchange.sql`](./supabase/migrations/20261231030000_targeted_card_exchange.sql), [`20261231040000_fix_hand_exchange_confirmation.sql`](./supabase/migrations/20261231040000_fix_hand_exchange_confirmation.sql), [`20261231050000_progression_quick_match.sql`](./supabase/migrations/20261231050000_progression_quick_match.sql), [`20261231060000_real_player_timer.sql`](./supabase/migrations/20261231060000_real_player_timer.sql), [`20270101000000_classic_elo.sql`](./supabase/migrations/20270101000000_classic_elo.sql), [`20270101010000_fix_progression_recording.sql`](./supabase/migrations/20270101010000_fix_progression_recording.sql) y [`20270101020000_play_shield_normally.sql`](./supabase/migrations/20270101020000_play_shield_normally.sql) en el SQL Editor del proyecto. En una base que ya tiene `public.game_rooms`, no vuelvas a ejecutar desde la primera migración: aplica únicamente las migraciones que todavía no se hayan ejecutado. GitHub Actions solo publica la web; no ejecuta SQL en Supabase.
 5. Copia la URL del proyecto y su clave **Publishable** desde el panel **Connect**.
 
 ### Supabase Preview en GitHub
@@ -64,7 +64,7 @@ El ELO empieza en 1000 y usa la fórmula estándar con K=32: los puntos dependen
 - Si no puedes (o no quieres) jugar, roba una carta. Después puedes jugarla si encaja o pasar.
 - **Turbina** salta el turno siguiente; **Portal** cambia el sentido; **Lluvia** hace que la siguiente persona robe dos cartas y pierda el turno, salvo que responda con un **Escudo**.
 - **Cometa** es comodín: elige Brasa, Marea, Chispa o Niebla.
-- **Escudo** cancela las dos cartas de Lluvia y deja a quien lo juega con su turno normal.
+- **Escudo** puede jugarse como una carta normal si coincide por color (o con otro Escudo); en ese caso pasa el turno. Si responde a Lluvia, cancela las dos cartas y conserva el turno.
 - **Intercambio** permite elegir a otra persona y cambiar una carta de cada mano. Solo verás la mano del objetivo elegido y no podrás cambiarlo después; si es tu última carta, ganas directamente.
 
 Las cartas usan ilustraciones SVG de `public/Sprites`, incluidas automáticamente en la compilación de GitHub Pages. La música ambiental y los efectos se sintetizan en el navegador; puedes activarlos por separado y ajustar el volumen desde **Sonido**. Por las restricciones de reproducción automática del navegador, el audio comienza después de la primera interacción.

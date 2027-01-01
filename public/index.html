@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101322">
     <meta name="description" content="Mazo y Magia: un juego de cartas para compartir en el navegador.">
-    <meta name="application-version" content="0.3.1">
+    <meta name="application-version" content="1.0.0">
     <title>Mazo y Magia — una partida entre amigos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./style.css">
@@ -18,7 +18,7 @@
             <span class="brand-mark" aria-hidden="true">✦</span>
             <span>mazo <i>y</i> magia</span>
           </a>
-          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 0.3.1" aria-haspopup="dialog" aria-controls="changelog-dialog">v0.3.1</button>
+          <button class="version-button" id="open-changelog" type="button" aria-label="Historial de cambios, versión 1.0.0" aria-haspopup="dialog" aria-controls="changelog-dialog">v1.0.0</button>
         </div>
         <div class="topbar-actions">
           <button class="secondary-button topbar-button" id="open-account" type="button" aria-label="Crear cuenta o iniciar sesión">Cuenta</button>
@@ -81,7 +81,7 @@
             <div class="special-item"><span class="special-icon special-teal">↻</span><span><b>Portal</b><small>Cambia el sentido de la partida.</small></span></div>
             <div class="special-item"><span class="special-icon special-gold">+2</span><span><b>Lluvia</b><small>La siguiente persona roba dos cartas y pierde el turno, salvo que la cancele con un Escudo.</small></span></div>
             <div class="special-item"><span class="special-icon special-violet">✴</span><span><b>Cometa</b><small>Comodín: elige el color que debe jugarse.</small></span></div>
-            <div class="special-item"><span class="special-icon special-teal">🛡</span><span><b>Escudo</b><small>Úsalo como respuesta a Lluvia: cancela las dos cartas y conserva tu turno normal.</small></span></div>
+            <div class="special-item"><span class="special-icon special-teal">🛡</span><span><b>Escudo</b><small>Si coincide por color, puedes jugarlo como carta normal y pasar el turno. Contra Lluvia, la cancela y conserva el turno.</small></span></div>
             <div class="special-item"><span class="special-icon special-coral">⇄</span><span><b>Intercambio</b><small>Elige a otra persona y cambia una carta de tu mano por una suya. Solo verás su mano; si es tu última carta, ganas directamente.</small></span></div>
           </div>
         </div>
@@ -90,18 +90,32 @@
       <dialog class="info-dialog changelog-dialog" id="changelog-dialog" aria-labelledby="changelog-title">
         <div class="dialog-heading">
           <div class="changelog-heading">
-            <span class="eyebrow">NOVEDADES · VERSIÓN 0.3.1</span>
+            <span class="eyebrow">NOVEDADES · VERSIÓN 1.0.0</span>
             <h2 id="changelog-title">Historial de cambios</h2>
           </div>
           <button class="dialog-close" type="button" aria-label="Cerrar" data-close-dialog>×</button>
         </div>
         <article class="changelog-entry changelog-current">
-          <div class="changelog-entry-title"><span class="version-badge">v0.3.1</span><h3>Temporizador por consenso</h3></div>
+          <div class="changelog-entry-title"><span class="version-badge">v1.0.0</span><h3>Lanzamiento 1.0</h3></div>
+          <ul>
+            <li>Partidas multijugador en tiempo real para 2–50 personas, salas con código, manos privadas y revancha sincronizada.</li>
+            <li>Emparejamiento rápido y partidas contra bots; las partidas contra bots no ofrecen revancha ni modifican el ELO.</li>
+            <li>Cartas Turbina, Portal, Lluvia, Cometa, Escudo e Intercambio. El Escudo cancela Lluvia o se juega como carta normal si coincide.</li>
+            <li>Temporizador de un minuto por consenso en partidas humanas; al agotarse, resuelve la acción pendiente y pasa el turno.</li>
+            <li>Cuentas por correo o modo invitado, perfiles con nombre e imagen, solicitudes de amistad y personalización desbloqueable.</li>
+            <li>Progresión persistente con XP, niveles, rangos, victorias, rachas y misiones diarias; las partidas contra bots también dan XP.</li>
+            <li>ELO clásico con K=32 en partidas humanas, ajustado según el resultado y el rating de los rivales; los invitados cuentan con rating inicial 1000.</li>
+            <li>Corregido el registro de resultados y la actualización del perfil al terminar la partida; mejor recuperación ante fallos transitorios de Realtime.</li>
+            <li>Interfaz adaptable a móvil, reglas e historial accesibles, cartas ilustradas, temas, reversos y audio con controles de volumen.</li>
+          </ul>
+        </article>
+        <details class="changelog-entry changelog-archive">
+          <summary><span class="version-badge">v0.3.1</span><span class="changelog-summary-title">Temporizador por consenso</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
           <ul>
             <li>En partidas con personas, la mayoría puede activar el temporizador de turno de un minuto; si se agota, se resuelve la acción pendiente y el turno pasa automáticamente.</li>
             <li>Las partidas contra bots ya no ofrecen revancha.</li>
           </ul>
-        </article>
+        </details>
         <details class="changelog-entry changelog-archive">
           <summary><span class="version-badge">v0.3.0</span><span class="changelog-summary-title">Partidas rápidas y progresión</span><span class="changelog-chevron" aria-hidden="true">⌄</span></summary>
           <ul>

@@ -12,7 +12,7 @@ const buildPath = path.join(root, "scripts", "build.js");
 
 test("builds static GitHub Pages assets with its public Supabase config", { timeout: 10000 }, async () => {
   const packageData = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
-  assert.equal(packageData.version, "0.3.1");
+  assert.equal(packageData.version, "1.0.0");
   const build = spawnSync(process.execPath, [buildPath], {
     cwd: root,
     env: {
@@ -97,8 +97,8 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(page, /href="\.\/style\.css"/);
     assert.match(page, /href="\.\/" aria-label="Mazo y Magia, inicio"/);
-    assert.match(page, /v0\.3\.1/);
-    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 0\.3\.1"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
+    assert.match(page, /v1\.0\.0/);
+    assert.match(page, /id="open-changelog"[^>]*aria-label="Historial de cambios, versión 1\.0\.0"[^>]*aria-haspopup="dialog"[^>]*aria-controls="changelog-dialog"/);
     assert.match(page, /id="open-rules"[^>]*aria-haspopup="dialog"[^>]*aria-controls="rules-dialog">¿Cómo jugar\?<\/button>/);
     assert.match(page, /id="open-account"[^>]*aria-label="Crear cuenta o iniciar sesión"/);
     assert.match(page, /<details class="audio-menu" id="audio-settings">/);
@@ -112,10 +112,10 @@ test("serves the app and exposes only its public Supabase configuration", { time
     assert.match(page, /id="account-email" type="email"/);
     assert.match(page, /id="account-password" type="password"/);
     assert.match(page, /id="profile-avatar-file" type="file" accept="image\/png,image\/jpeg,image\/webp"/);
-    assert.match(page, /<b>Escudo<\/b><small>Úsalo como respuesta a Lluvia/);
+    assert.match(page, /<b>Escudo<\/b><small>Si coincide por color, puedes jugarlo como carta normal/);
     assert.match(page, /<b>Intercambio<\/b><small>Elige a otra persona y cambia una carta/);
-    assert.match(page, /NOVEDADES · VERSIÓN 0\.3\.1/);
-    assert.match(page, /<span class="version-badge">v0\.3\.1<\/span>/);
+    assert.match(page, /NOVEDADES · VERSIÓN 1\.0\.0/);
+    assert.match(page, /<span class="version-badge">v1\.0\.0<\/span>/);
     assert.match(page, /id="room-timer"/);
     assert.match(page, /id="turn-timer"/);
     assert.match(page, /class="changelog-entry changelog-current"/);
@@ -213,6 +213,10 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
     path.join(root, "supabase", "migrations", "20270101010000_fix_progression_recording.sql"),
     "utf8"
   );
+  const shieldMigration = await fs.readFile(
+    path.join(root, "supabase", "migrations", "20270101020000_play_shield_normally.sql"),
+    "utf8"
+  );
 
   assert.match(page, /id="exchange-player-options"/);
   assert.match(page, /id="exchange-target-cards"/);
@@ -257,5 +261,11 @@ test("shows the one-way exchange flow and keeps the selected hand private", asyn
   assert.match(progressionFixMigration, /v_profile public\.profiles;/);
   assert.match(progressionFixMigration, /private\.reset_and_increment_daily\(v_profile, 'plays'\)/);
   assert.match(progressionFixMigration, /raise warning 'No se pudo guardar la progresión de la partida/);
+  assert.match(app, /if \(pendingDraw > 0\) return card\.type === "shield"/);
+  assert.match(app, /changelogDialog\.addEventListener\("click", \(event\) => \{[\s\S]*event\.target !== changelogDialog[\s\S]*changelogDialog\.close\(\)/);
+  assert.match(shieldMigration, /v_card ->> 'type' is distinct from 'shield'/);
+  assert.match(shieldMigration, /v_pending_draw > 0[\s\S]*return public\.game_action_legacy_pre_shield\(p_action\)/);
+  assert.match(shieldMigration, /v_card ->> 'color'[\s\S]*v_top_card ->> 'type'/);
+  assert.match(shieldMigration, /private\.advance_game_turn\(v_state, 1\)/);
   assert.match(migration, /revoke all on function public\.game_action_legacy\(jsonb\)/);
 });
